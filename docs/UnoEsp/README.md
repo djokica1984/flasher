@@ -140,3 +140,50 @@ py "C:\Users\pc\OneDrive\Desktop\flash\docs\UnoEsp\esp_serial_console.py" --port
 Enter `ON`, `OFF`, `BLINK 2`, or `HELP` at the prompt. `EXIT` closes the
 console and releases the COM port. The script validates blink rates before
 sending commands and prints the ESP's response.
+
+## Control one ESP directly over Wi-Fi
+
+You can use the receiver without the ESP-NOW sender or a serial connection
+during operation. The PC and ESP-01S must be on the same 2.4 GHz Wi-Fi
+network. This uses plain HTTP, so use it only on a trusted local network;
+the token is not encrypted in transit. This example is for the LED demo, not
+motor or valve control.
+
+1. Copy `WifiCredentials.example.h` to `WifiCredentials.h` in the
+   `EspWifiLedReceiver` folder. Edit the copy with your exact Wi-Fi SSID and
+   password. Set `COMMAND_TOKEN` to a unique random value of at least 16
+   characters. Keep `WifiCredentials.h` private; it is ignored by Git.
+   Generate one in PowerShell with:
+
+   ```powershell
+   py -c "import secrets; print(secrets.token_urlsafe(24))"
+   ```
+
+2. Compile the Wi-Fi receiver:
+
+   ```powershell
+   arduino-cli compile --fqbn esp8266:esp8266:generic:eesz=1M "C:\Users\pc\OneDrive\Desktop\flash\docs\UnoEsp\EspWifiLedReceiver"
+   ```
+
+3. Flash this sketch to the ESP-01S that will control the LED, using the
+   USB-to-TTL adapter and the usual flash-mode wiring (IO0 LOW during reset).
+   After flashing, remove the IO0 ground and reset with IO0 HIGH.
+
+4. Find the ESP's IP address in your router's connected-device list
+   (`esp01s-led`) or from its startup message over the adapter's serial
+   monitor at 115200 baud. Reserve that address in the router so it stays
+   stable. The adapter can then be disconnected.
+
+5. Save the same token in `EspWifiLedReceiver\WifiToken.txt` (one line) and
+   start the console with:
+
+   ```powershell
+   py "C:\Users\pc\OneDrive\Desktop\flash\docs\UnoEsp\esp_wifi_console.py" --host 192.168.1.50 --token-file "C:\Users\pc\OneDrive\Desktop\flash\docs\UnoEsp\EspWifiLedReceiver\WifiToken.txt"
+   ```
+
+   Replace `192.168.1.50` with the ESP's address. Enter `ON`, `OFF`, or
+   `BLINK 2` as before. This Python console uses only the standard library;
+   it does not need `pyserial`.
+
+The Wi-Fi receiver firmware is separate from the ESP-NOW receiver firmware.
+Flash the sketch matching the method you intend to use.
