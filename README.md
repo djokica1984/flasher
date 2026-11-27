@@ -20,6 +20,10 @@ see [docs/REPRODUCING.md](docs/REPRODUCING.md). The exact tested toolchain,
 firmware fingerprints, and current Uno/Nano test outcomes are recorded in
 [docs/VERIFIED_BASELINE.md](docs/VERIFIED_BASELINE.md).
 
+For a Windows-only uploader that flashes compiled AVR HEX files through
+ArduinoISP, see
+[docs/WINDOWS_ARDUINOISP_UPLOADER.md](docs/WINDOWS_ARDUINOISP_UPLOADER.md).
+
 ## Build
 
 Requirements: Android Studio/SDK, JDK 17, Android NDK `28.2.13676358`, CMake
