@@ -319,6 +319,58 @@ app opens. These are deliberately independent:
 - To program an ATtiny connected to a Nano, first flash JTAG2UPDI onto the
   Nano, then select `--platform attiny1614` with the Nano USB path.
 
+### Nano as ISP programmer
+
+The Android CLI can send STK500v1 directly over the selected USB-serial
+adapter, bypassing AVRDUDE. Use `--platform` for the target MCU and
+`--usb-device` for the Nano running ArduinoISP. The standard ArduinoISP sketch
+uses 19200 baud:
+
+```sh
+# Read the target signature without writing flash.
+andruino-flash signature --programmer arduinoisp --isp-baud 19200 \
+  --usb-device "$NANO_USB"
+
+# Flash a compiled Uno HEX through the Nano's SPI wiring.
+andruino-flash flash-platform --programmer arduinoisp --isp-baud 19200 --yes \
+  --usb-device "$NANO_USB" uno "$ROOT/uno/Blink300/Blink300.ino.hex"
+
+# Or build a sketch and flash it through the same programmer.
+andruino-flash flash-sketch --platform uno --programmer arduinoisp \
+  --isp-baud 19200 --yes --usb-device "$NANO_USB" \
+  "$ROOT/uno/Blink300/Blink300.ino"
+
+# Fixed 100 ms on / 100 ms off Uno LED test through the Nano ISP programmer.
+andruino-flash flash-sketch --platform uno --programmer arduinoisp \
+  --isp-baud 19200 --yes --usb-device "$NANO_USB" \
+  "$ROOT/uno/Blink100ms/Blink100ms.ino"
+```
+
+This mode currently supports Uno and Nano ATmega328P targets only. It checks
+the target signature (`1E950F`), programs and reads back each affected flash
+page, and requires `--yes` because STK500 chip erase clears the bootloader.
+EEPROM may also be erased depending on the target's EESAVE fuse; fuses are not
+programmed. The Android app must have USB permission and shared-storage access
+to the HEX file. The default `avrdude` programmer path and the existing
+ATtiny1614 UPDI path are unchanged.
+
+### Nano serial LED command test
+
+The `NanoMasterBlink` test sketch uses the Nano's built-in LED, blinks at 1 Hz
+by default, and accepts `BLINK <Hz>` (0.1–20.0 Hz), `ON`, `OFF`, `STATUS?`,
+and `HELP` over USB serial. Upload it directly through the Nano bootloader:
+
+```sh
+NANO_USB=/dev/bus/usb/001/002
+andruino-flash flash-sketch --platform nano --usb-device "$NANO_USB" \
+  /storage/emulated/0/Download/andruino/nano/NanoMasterBlink/NanoMasterBlink.ino
+andruino-flash serial --usb-device "$NANO_USB" --baud 115200 "BLINK 2"
+```
+
+The direct AVRDUDE upload preserves the Nano bootloader but replaces the
+ArduinoISP sketch. Restore ArduinoISP before using this Nano to program
+another board over SPI.
+
 ### Uno and the ATtiny connected to it
 
 ```sh

@@ -145,6 +145,46 @@ andruino-flash flash-platform --usb-device "$NANO_USB" attiny1614 \
   "$ROOT/attiny1614/Blink1000/Blink1000.ino.hex"
 ```
 
+For a Nano running ArduinoISP to program an Uno, use `--programmer arduinoisp`.
+Here `--platform uno` is the target, while `--usb-device "$NANO_USB"` selects
+the Nano programmer. This direct Android USB-serial path speaks STK500v1
+without running AVRDUDE; the default remains AVRDUDE. It currently supports
+Uno/Nano ATmega328P targets and requires `--yes` because it chip-erases flash:
+
+```sh
+andruino-flash signature --programmer arduinoisp --usb-device "$NANO_USB"
+andruino-flash flash-sketch --platform uno --programmer arduinoisp --yes \
+  --usb-device "$NANO_USB" "$ROOT/uno/Blink1000/Blink1000.ino"
+andruino-flash flash-platform --programmer arduinoisp --yes \
+  --usb-device "$NANO_USB" uno "$ROOT/uno/Blink1000/Blink1000.ino.hex"
+# Fixed 100 ms on / 100 ms off verification sketch.
+andruino-flash flash-sketch --platform uno --programmer arduinoisp --yes \
+  --usb-device "$NANO_USB" "$ROOT/uno/Blink100ms/Blink100ms.ino"
+```
+
+Chip erase clears the target bootloader; EEPROM may also be erased depending
+on its EESAVE fuse. See
+[docs/REPRODUCING.md](docs/REPRODUCING.md#nano-as-isp-programmer) for details.
+
+### Nano serial LED test
+
+The Nano-specific `NanoMasterBlink` sketch blinks the built-in LED at 1 Hz by
+default and accepts `BLINK <Hz>` (0.1–20.0 Hz), `ON`, `OFF`, `STATUS?`, and
+`HELP` over USB serial. Flash it directly through the Nano bootloader, then
+send commands through the Andruino USB-serial CLI:
+
+```sh
+NANO_USB=/dev/bus/usb/001/002
+andruino-flash flash-sketch --platform nano --usb-device "$NANO_USB" \
+  "$ROOT/nano/NanoMasterBlink/NanoMasterBlink.ino"
+andruino-flash serial --usb-device "$NANO_USB" --baud 115200 "BLINK 2"
+andruino-flash serial --usb-device "$NANO_USB" --baud 115200 "STATUS?"
+```
+
+This preserves the Nano bootloader but replaces its ArduinoISP sketch.
+Reflash ArduinoISP before using the Nano as an SPI programmer again. See
+[docs/NANO_SERIAL_BLINK.md](docs/NANO_SERIAL_BLINK.md).
+
 ### Uno/Nano control bus
 
 The verified strict-source JTAG2UPDI master firmware supports up to seven

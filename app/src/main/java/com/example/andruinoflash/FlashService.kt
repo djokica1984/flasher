@@ -70,6 +70,33 @@ class FlashService : Service() {
                             ?: throw IllegalArgumentException("Bus command is missing"),
                         intent?.getStringExtra(EXTRA_USB_DEVICE)
                     )
+                    ACTION_SERIAL -> runSerialCommand(
+                        reporter = reporter,
+                        command = intent?.getStringExtra(EXTRA_SERIAL_COMMAND)
+                            ?: throw IllegalArgumentException("Serial command is missing"),
+                        requestedDeviceName = intent?.getStringExtra(EXTRA_USB_DEVICE),
+                        baudRate = intent?.getIntExtra(
+                            EXTRA_SERIAL_BAUD,
+                            DEFAULT_BAUD_RATE
+                        ) ?: DEFAULT_BAUD_RATE
+                    )
+                    ACTION_ISP -> runArduinoIsp(
+                        reporter = reporter,
+                        operation = intent?.getStringExtra(EXTRA_ISP_OPERATION)
+                            ?: throw IllegalArgumentException("ArduinoISP operation is missing"),
+                        requestedDeviceName = intent?.getStringExtra(EXTRA_USB_DEVICE),
+                        hexPath = intent?.getStringExtra(EXTRA_ISP_HEX_PATH),
+                        baudRate = intent?.getIntExtra(EXTRA_ISP_BAUD, CONTROL_BAUD_RATE)
+                            ?: CONTROL_BAUD_RATE,
+                        expectedSignature = intent?.getStringExtra(EXTRA_ISP_SIGNATURE),
+                        flashSize = intent?.getIntExtra(EXTRA_ISP_FLASH_SIZE, 0) ?: 0,
+                        pageSize = intent?.getIntExtra(EXTRA_ISP_PAGE_SIZE, 0) ?: 0,
+                        eepromSize = intent?.getIntExtra(EXTRA_ISP_EEPROM_SIZE, 0) ?: 0,
+                        eraseConfirmed = intent?.getBooleanExtra(
+                            EXTRA_ISP_ERASE_CONFIRMED,
+                            false
+                        ) ?: false
+                    )
                     ACTION_RUN -> {
                         val encodedArgs = intent?.getStringExtra(EXTRA_AVRDUDE_ARGS)
                             ?: throw IllegalArgumentException("AVRDUDE arguments are missing")
@@ -81,7 +108,7 @@ class FlashService : Service() {
                         )
                     }
                     else -> throw IllegalArgumentException(
-                        "action must be 'run', 'devices', or 'bus'"
+                        "action must be 'run', 'devices', 'bus', 'serial', or 'isp'"
                     )
                 }
             } catch (error: Exception) {
@@ -218,6 +245,108 @@ class FlashService : Service() {
         } finally {
             serial.close()
         }
+    }
+
+    private fun runSerialCommand(
+        reporter: RunReporter,
+        command: String,
+        requestedDeviceName: String?,
+        baudRate: Int
+    ) {
+        if (command.isBlank() || command.length > MAX_SERIAL_COMMAND_LENGTH ||
+            command.any { it !in ' '..'~' }
+        ) {
+            throw IllegalArgumentException(
+                "Serial command must contain 1 through $MAX_SERIAL_COMMAND_LENGTH printable ASCII characters"
+            )
+        }
+        if (baudRate <= 0) {
+            throw IllegalArgumentException("Serial baud rate must be positive")
+        }
+
+        val usbManager = getSystemService(USB_SERVICE) as UsbManager
+        val drivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager)
+        if (drivers.isEmpty()) {
+            throw IOException("No supported USB serial adapter is connected")
+        }
+        val driver = if (requestedDeviceName != null) {
+            drivers.firstOrNull { it.device.deviceName == requestedDeviceName }
+                ?: throw IOException(
+                    "USB serial device '$requestedDeviceName' is not connected or unsupported. " +
+                        "Run 'andruino-flash devices' to list supported devices."
+                )
+        } else {
+            if (drivers.size > 1) {
+                val paths = drivers.joinToString { it.device.deviceName }
+                throw IOException(
+                    "Multiple USB serial adapters are connected ($paths). " +
+                        "Specify one with --usb-device."
+                )
+            }
+            drivers.single()
+        }
+
+        val device = driver.device
+        obtainUsbPermission(usbManager, device)
+        val connection = usbManager.openDevice(device)
+            ?: throw IOException("Android could not open USB serial device ${device.deviceName}")
+        val port = driver.ports.firstOrNull()
+            ?: run {
+                connection.close()
+                throw IOException("USB serial device ${device.deviceName} exposes no serial port")
+            }
+        val serial = SerialSession(connection, port)
+        try {
+            port.open(connection)
+            port.setParameters(baudRate, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
+            Thread.sleep(SERIAL_COMMAND_SETTLE_MS)
+            port.write("$command\n".toByteArray(Charsets.US_ASCII), CONTROL_IO_TIMEOUT_MS)
+            val response = readSerialResponse(port)
+            reporter.info(
+                "USB=${device.deviceName} VID=${device.vendorId.toString(16)} " +
+                    "PID=${device.productId.toString(16)} baud=$baudRate"
+            )
+            reporter.info("SERIAL_COMMAND $command")
+            reporter.info("SERIAL_RESPONSE $response")
+            if (response.startsWith("ERR|") || response.startsWith("ERROR|")) {
+                throw IOException(response)
+            }
+            reporter.info("RESULT success")
+        } finally {
+            serial.close()
+        }
+    }
+
+    private fun readSerialResponse(port: UsbSerialPort): String {
+        val response = ByteArrayOutputStream()
+        val buffer = ByteArray(32)
+        val deadline = SystemClock.elapsedRealtime() + SERIAL_RESPONSE_TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val remaining = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(1)
+            val count = port.read(
+                buffer,
+                minOf(SERIAL_READ_CHUNK_TIMEOUT_MS.toLong(), remaining).toInt()
+            )
+            if (count < 0) {
+                throw IOException("Serial read returned an invalid byte count: $count")
+            }
+            for (index in 0 until count) {
+                val character = buffer[index]
+                if (character == '\n'.code.toByte()) {
+                    val line = response.toString(Charsets.US_ASCII.name()).trim()
+                    if (line.isNotEmpty()) return line
+                    continue
+                }
+                if (character == '\r'.code.toByte()) continue
+                val unsigned = character.toInt() and 0xFF
+                if (unsigned < 0x20 || unsigned > 0x7E) continue
+                if (response.size() >= MAX_SERIAL_RESPONSE_LENGTH) {
+                    throw IOException("Serial response exceeded the size limit")
+                }
+                response.write(unsigned)
+            }
+        }
+        throw IOException("Timed out waiting for a serial command response")
     }
 
     private fun setUpdiGate(port: UsbSerialPort, enabled: Boolean, nodeAddress: Int) {
@@ -375,6 +504,148 @@ class FlashService : Service() {
         )
     }
 
+    private fun runArduinoIsp(
+        reporter: RunReporter,
+        operation: String,
+        requestedDeviceName: String?,
+        hexPath: String?,
+        baudRate: Int,
+        expectedSignature: String?,
+        flashSize: Int,
+        pageSize: Int,
+        eepromSize: Int,
+        eraseConfirmed: Boolean
+    ) {
+        if (operation != ISP_OPERATION_SIGNATURE && operation != ISP_OPERATION_FLASH) {
+            throw IllegalArgumentException("ArduinoISP operation must be signature or flash")
+        }
+        if (baudRate <= 0) {
+            throw IllegalArgumentException("ArduinoISP baud rate must be positive")
+        }
+        val imageParameters = if (operation == ISP_OPERATION_FLASH) {
+            if (!eraseConfirmed) {
+                throw IllegalArgumentException(
+                    "ArduinoISP flash requires explicit confirmation because it chip-erases the target"
+                )
+            }
+            val signature = parseIspSignature(
+                expectedSignature
+                    ?: throw IllegalArgumentException("Expected AVR signature is missing")
+            )
+            validateIspGeometry(flashSize, pageSize, eepromSize)
+            val path = hexPath?.takeIf { it.isNotBlank() }
+                ?: throw IllegalArgumentException("ArduinoISP HEX path is missing")
+            val image = IntelHexImage.read(File(path), flashSize)
+            IspFlashParameters(signature, flashSize, pageSize, eepromSize, image)
+        } else {
+            null
+        }
+
+        val usbManager = getSystemService(USB_SERVICE) as UsbManager
+        val drivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager)
+        if (drivers.isEmpty()) {
+            throw IOException("No supported USB serial adapter is connected")
+        }
+        val driver = if (requestedDeviceName != null) {
+            drivers.firstOrNull { it.device.deviceName == requestedDeviceName }
+                ?: throw IOException(
+                    "USB serial device '$requestedDeviceName' is not connected or unsupported. " +
+                        "Run 'andruino-flash devices' to list supported devices."
+                )
+        } else {
+            if (drivers.size > 1) {
+                val paths = drivers.joinToString { it.device.deviceName }
+                throw IOException(
+                    "Multiple USB serial adapters are connected ($paths). " +
+                        "Specify the programmer with --usb-device."
+                )
+            }
+            drivers.single()
+        }
+        val device = driver.device
+        obtainUsbPermission(usbManager, device)
+        val connection = usbManager.openDevice(device)
+            ?: throw IOException("Android could not open USB serial device ${device.deviceName}")
+        val port = driver.ports.firstOrNull()
+            ?: run {
+                connection.close()
+                throw IOException("USB serial device ${device.deviceName} exposes no serial port")
+            }
+        val serial = SerialSession(connection, port)
+        try {
+            port.open(connection)
+            port.setParameters(baudRate, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
+            port.setDTR(false)
+            Thread.sleep(250)
+            port.setDTR(true)
+            Thread.sleep(100)
+            port.setDTR(false)
+            Thread.sleep(ISP_STARTUP_SETTLE_MS)
+
+            reporter.info(
+                "USB=${device.deviceName} VID=${device.vendorId.toString(16)} " +
+                    "PID=${device.productId.toString(16)} baud=$baudRate"
+            )
+            val uploader = ArduinoIspUploader(port, reporter::info)
+            if (imageParameters == null) {
+                val signature = uploader.identify()
+                reporter.info("ISP_SIGNATURE ${signature.hexString()}")
+            } else {
+                reporter.info("ISP_ERASE_CONFIRMED")
+                uploader.flash(
+                    image = imageParameters.image,
+                    expectedSignature = imageParameters.signature,
+                    flashSize = imageParameters.flashSize,
+                    pageSize = imageParameters.pageSize,
+                    eepromSize = imageParameters.eepromSize
+                )
+            }
+            reporter.info("RESULT success")
+        } finally {
+            serial.close()
+        }
+    }
+
+    private fun parseIspSignature(value: String): ByteArray {
+        val normalized = value.removePrefix("0x").removePrefix("0X")
+        if (!Regex("[0-9A-Fa-f]{6}").matches(normalized)) {
+            throw IllegalArgumentException("AVR signature must be six hex digits, e.g. 1E950F")
+        }
+        return ByteArray(3) { index ->
+            normalized.substring(index * 2, index * 2 + 2).toInt(16).toByte()
+        }
+    }
+
+    private fun ByteArray.hexString(): String =
+        joinToString("") { "%02X".format(it.toInt() and 0xFF) }
+
+    private fun validateIspGeometry(flashSize: Int, pageSize: Int, eepromSize: Int) {
+        if (flashSize !in 1..ISP_MAX_FLASH_SIZE) {
+            throw IllegalArgumentException(
+                "ArduinoISP supports classic AVR flash sizes up to $ISP_MAX_FLASH_SIZE bytes"
+            )
+        }
+        if (pageSize !in ISP_PAGE_SIZES) {
+            throw IllegalArgumentException(
+                "ArduinoISP page size must be one of ${ISP_PAGE_SIZES.joinToString()}"
+            )
+        }
+        if (pageSize > flashSize || flashSize % pageSize != 0) {
+            throw IllegalArgumentException("Flash size must be a multiple of the page size")
+        }
+        if (eepromSize !in 0..0xFFFF) {
+            throw IllegalArgumentException("EEPROM size must fit in an unsigned 16-bit value")
+        }
+    }
+
+    private data class IspFlashParameters(
+        val signature: ByteArray,
+        val flashSize: Int,
+        val pageSize: Int,
+        val eepromSize: Int,
+        val image: IntelHexImage
+    )
+
     private fun runAvrdude(
         reporter: RunReporter,
         avrdudeArgs: List<String>,
@@ -444,7 +715,7 @@ class FlashService : Service() {
                 port.setDTR(true)
                 Thread.sleep(100)
                 port.setDTR(false)
-                Thread.sleep(JTAG2UPDI_SETTLE_MS)
+                Thread.sleep(AVR_BOOTLOADER_SETTLE_MS)
             }
         } catch (error: Exception) {
             serial.close()
@@ -750,11 +1021,26 @@ class FlashService : Service() {
         const val EXTRA_REQUEST_ID = "requestId"
         const val EXTRA_AVRDUDE_ARGS = "avrdudeArgs"
         const val EXTRA_BUS_COMMAND = "busCommand"
+        const val EXTRA_SERIAL_COMMAND = "serialCommand"
+        const val EXTRA_SERIAL_BAUD = "serialBaud"
         const val EXTRA_USB_DEVICE = "usbDevice"
         const val EXTRA_UPDI_NODE = "updiNode"
         const val ACTION_RUN = "run"
         const val ACTION_DEVICES = "devices"
         const val ACTION_BUS = "bus"
+        const val ACTION_SERIAL = "serial"
+        const val ACTION_ISP = "isp"
+        const val EXTRA_ISP_OPERATION = "ispOperation"
+        const val EXTRA_ISP_HEX_PATH = "ispHexPath"
+        const val EXTRA_ISP_BAUD = "ispBaud"
+        const val EXTRA_ISP_SIGNATURE = "ispSignature"
+        const val EXTRA_ISP_FLASH_SIZE = "ispFlashSize"
+        const val EXTRA_ISP_PAGE_SIZE = "ispPageSize"
+        const val EXTRA_ISP_EEPROM_SIZE = "ispEepromSize"
+        const val EXTRA_ISP_ERASE_CONFIRMED = "ispEraseConfirmed"
+
+        private const val ISP_OPERATION_SIGNATURE = "signature"
+        private const val ISP_OPERATION_FLASH = "flash"
 
         private const val TAG = "AndruinoFlash"
         private const val CHANNEL_ID = "andruino_flash"
@@ -766,9 +1052,18 @@ class FlashService : Service() {
         private const val CONTROL_IDLE_SETTLE_MS = 2500L
         private const val CONTROL_IO_TIMEOUT_MS = 500
         private const val CONTROL_RESPONSE_TIMEOUT_MS = 20000L
+        private const val SERIAL_RESPONSE_TIMEOUT_MS = 5000L
+        private const val SERIAL_READ_CHUNK_TIMEOUT_MS = 250
+        private const val SERIAL_COMMAND_SETTLE_MS = 100L
         private const val BUS_COMMAND_SETTLE_MS = 250L
         private const val JTAG2UPDI_SETTLE_MS = 4000L
+        private const val AVR_BOOTLOADER_SETTLE_MS = 100L
+        private const val ISP_STARTUP_SETTLE_MS = 2500L
+        private const val ISP_MAX_FLASH_SIZE = 0x20000
+        private val ISP_PAGE_SIZES = setOf(32, 64, 128, 256)
         private const val MAX_CONTROL_RESPONSE_LENGTH = 120
+        private const val MAX_SERIAL_COMMAND_LENGTH = 64
+        private const val MAX_SERIAL_RESPONSE_LENGTH = 120
         private val DISCOVER_RESPONSE_PATTERN = Regex("OK NODES (NONE|[1-7](,[1-7])*)")
         private val NODE_STATUS_RESPONSE_PATTERN = Regex(
             "NODE [1-7] STATUS (COMM|FLASH) V=(ON|OFF) " +
