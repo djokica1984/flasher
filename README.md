@@ -166,6 +166,12 @@ Chip erase clears the target bootloader; EEPROM may also be erased depending
 on its EESAVE fuse. See
 [docs/REPRODUCING.md](docs/REPRODUCING.md#nano-as-isp-programmer) for details.
 
+The reciprocal setup—an Uno running ArduinoISP programming the Nano's strict
+JTAG2UPDI master over SPI—was verified on 2026-11-28, followed by the complete
+seven-node Nano test. See
+[the Uno-to-Nano recovery and test procedure](docs/REPRODUCING.md#using-an-uno-running-arduinoisp-to-program-the-nano-master)
+and the [verified baseline](docs/VERIFIED_BASELINE.md).
+
 ### Nano serial LED test
 
 The Nano-specific `NanoMasterBlink` sketch blinks the built-in LED at 1 Hz by

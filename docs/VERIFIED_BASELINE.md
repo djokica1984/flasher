@@ -1,10 +1,10 @@
 # Verified build and hardware baseline
 
-Last recorded: 2026-11-16. This is the reproducibility record for the
-Uno/Nano ATtiny1614 system. It records the successful single-node Uno test and
-the earlier seven-node Uno/Nano tests. It also distinguishes the exact-image
-Nano test from the failed Nano-profile rebuild; those are different firmware
-images.
+Last recorded: 2026-11-28. This is the reproducibility record for the
+Uno/Nano ATtiny1614 system. It records the seven-node Nano USB-C test using an
+Uno running ArduinoISP, as well as earlier Uno/Nano and single-node tests. It
+also distinguishes the exact-image Nano test from the failed Nano-profile
+rebuild; those are different firmware images.
 
 ## Canonical sources
 
@@ -22,18 +22,20 @@ images.
   SHA-256
   `da81995aad8792513af0e7d5a3aa28956d7c2c1abb465b91e2f9521ce31f96cd`; this
   variant is not the archived known-good master or the Nano image.
-  Nano must use the exact strict HEX below, uploaded with
-  `arduino:avr:nano:cpu=atmega328old` (old bootloader, 57,600 baud).
+  For a direct serial-bootloader upload, Nano uses
+  `arduino:avr:nano:cpu=atmega328old` (old bootloader, 57,600 baud). It can
+  also be programmed through ArduinoISP over SPI, as in the 2026-11-28 test.
   Do not treat `andruino/nano/jtag2updi/` as a Nano source of truth.
 - The exact image that passed the latest Nano test is
   `releases/uno-jtag2updi/uno-jtag2updi-strict.hex`, SHA-256
   `19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d`.
   It is the same 15,216-byte image previously read-back verified on the Uno;
   "strict" is only its filename, not a firmware version.
-- The bus is half-duplex on the same master D5 line for either board. Only
-  node 1's UPDI was physically connected to the programmer at the latest
-  seven-node test; this does not imply that all seven UPDI pins were tested
-  simultaneously.
+- The communication bus is half-duplex on the same master D5 line for either
+  board. In the 2026-11-28 test, the Nano's D5 communication and D6 UPDI
+  connections were restored before discovery; all seven nodes were then
+  programmed sequentially through the selected UPDI route. This does not mean
+  that all seven UPDI targets were programmed simultaneously.
 - The address-specific node sketches are
   `andruino/attiny1614/BlinkNode1/BlinkNode1.ino` through `BlinkNode7`. Each
   uses the shared `AndruinoBusNode` library and its corresponding node address.
@@ -331,3 +333,81 @@ HEX for reproducibility until that difference is investigated.
 
 As with the Uno run, the suite verifies firmware protocol and logical command
 state only; it does not measure physical valve/motor movement or sensor output.
+
+### USB-C Nano programmed through Uno ArduinoISP — passed
+
+On 2026-11-28, the USB-C Nano was programmed with the archived strict master
+using an Uno running the canonical ArduinoISP sketch. During this session the
+Uno appeared at `/dev/bus/usb/001/011` and the Nano at
+`/dev/bus/usb/001/012`; these USB paths are transient and must be rediscovered
+after reconnecting. The boards used the standard ArduinoISP SPI wiring:
+programmer D10 to target RESET, D11/MOSI to D11/MOSI, D12/MISO to D12/MISO,
+D13/SCK to D13/SCK, and common ground. Both boards were USB-powered; their
+5 V rails were not joined.
+
+The Android ISP signature query was read-only and returned `1E950F` for the
+Nano before writing. The strict image was freshly rebuilt from
+`releases/uno-jtag2updi/strict-source` with
+[`tools/build-uno-firmware.ps1`](../tools/build-uno-firmware.ps1), rather than
+using an unrelated Nano-profile build:
+
+```powershell
+$out = Join-Path $env:TEMP 'strict-master-build'
+.\tools\build-uno-firmware.ps1 `
+  -SourceDirectory .\releases\uno-jtag2updi\strict-source `
+  -OutputDirectory $out
+Get-FileHash (Join-Path $out 'jtag2updi-fixed.hex') -Algorithm SHA256
+```
+
+The resulting 15,216-byte image had SHA-256
+`19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d`, matching
+the archived known-good strict image. It was copied to Android shared storage
+and re-hashed there before flashing. The Android command used the Uno's USB
+adapter as the ArduinoISP programmer and `nano` as the target platform. The
+uploader reported the expected target signature, completed chip erase, and
+read back all 119 flash pages successfully. A post-flash signature query
+again returned `1E950F`.
+
+The ISP operation erases the Nano's existing sketch and bootloader; the
+JTAG2UPDI master image is intended to run without the Arduino bootloader.
+For this operation, the command was:
+
+```sh
+andruino-flash flash-platform --programmer arduinoisp \
+  --isp-baud 19200 --yes --usb-device "$UNO_USB" nano "$MASTER_HEX"
+```
+
+The older direct USB bootloader attempt to upload ArduinoISP to the Uno had
+compiled successfully but failed to synchronize (`resp=0x00`); it did not
+program the Uno. The successful Nano ISP operation therefore depended on the
+Uno already running ArduinoISP. A bootloader upload and an ArduinoISP-over-SPI
+upload are different programming paths.
+
+After flashing the Nano, the first discovery attempt found no nodes because
+the Nano's D5/D6 connections to the communication/UPDI bus had not yet been
+connected. Once those connections were restored, setting `MODE COMM` and
+running `DISCOVER` returned nodes 1–7.
+
+The repository `comprehensive_test.sh` was copied to Termux as
+`~/comprehensive_test_nano.sh`; its SHA-256 matched
+`ecb89411497f106ffd1e2f1cd804a6f9f0787e5551dc716cd7342243427005d8`. The full
+run used the Nano USB path and:
+
+- discovered nodes 1–7 and passed initial PING for each;
+- reflashed the matching `BlinkNode1.ino` through `BlinkNode7.ino`, with
+  6,140 flash bytes read-back verified for every node;
+- passed all 175 checks across communication, status/version, LED/blink,
+  UPDI enable/disable, logical valve/motor commands, stop, motion status,
+  encoder/angle responses, and flash-mode node selection;
+- restored COMM mode, selected node 1, and commanded all seven LEDs OFF.
+
+The script exited successfully with 175 PASS lines and no FAIL lines. During
+the Node 7 flash, it logged a `BUS_RESTORE_WARN` because the master's control
+bus restore response exceeded the app's response-size limit. The subsequent
+`MODE COMM` command succeeded and the test continued through all remaining
+checks; this warning is recorded rather than treated as a passing verification
+of that restore request.
+
+No motors or valves were attached during this run. The MOTOR and VALVE tests
+therefore verified only firmware command/state responses; no physical
+actuation, sensors, or electrical isolation was validated.

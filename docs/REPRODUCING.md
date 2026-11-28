@@ -354,6 +354,100 @@ programmed. The Android app must have USB permission and shared-storage access
 to the HEX file. The default `avrdude` programmer path and the existing
 ATtiny1614 UPDI path are unchanged.
 
+### Using an Uno running ArduinoISP to program the Nano master
+
+This is the recovery route used when the USB-C Nano's serial bootloader upload
+is unavailable. The Uno is the ISP programmer; the Nano is the ATmega328P
+target. ArduinoISP must already be running on the Uno. Wire the boards as
+follows:
+
+| Uno programmer | Nano target |
+|---|---|
+| D10 | RESET |
+| D11/MOSI | D11/MOSI |
+| D12/MISO | D12/MISO |
+| D13/SCK | D13/SCK |
+| GND | GND |
+
+Power both boards over USB; do not connect their 5 V rails together. Refresh
+USB paths after every reconnect. CH340 VID/PID values do not identify which
+adapter is the Uno or Nano, so label them from the `devices` output and the
+physical connections:
+
+```sh
+andruino-flash devices
+UNO_USB=/dev/bus/usb/001/011
+NANO_USB=/dev/bus/usb/001/012
+```
+
+The paths above are only the values from the 2026-11-28 run. For the ISP
+commands, use the updated Andruino Flash CLI that supports
+`--programmer arduinoisp`; the older Termux `~/bin/andruino-flash` copy used
+for bus tests may not have this option. The session used the updated copy at
+`/storage/emulated/0/Download/andruino-flash-arduinoisp`, invoked with `bash`
+(do not source it with `.`):
+
+```sh
+AF=/storage/emulated/0/Download/andruino-flash-arduinoisp
+bash "$AF" signature --programmer arduinoisp --isp-baud 19200 \
+  --usb-device "$UNO_USB"
+```
+
+Proceed only when the response is `ISP_SIGNATURE 1E950F`. This query reads the
+Nano's signature through the Uno and does not erase or write it.
+
+Build the master from the archived strict source on Windows. Do not use a
+generic Arduino CLI Nano build or the placeholder `.ino` as a replacement;
+the custom builder compiles the companion C++ source files and reproduces the
+known-good image:
+
+```powershell
+$out = Join-Path $env:TEMP 'strict-master-build'
+.\tools\build-uno-firmware.ps1 `
+  -SourceDirectory .\releases\uno-jtag2updi\strict-source `
+  -OutputDirectory $out
+$masterHex = Join-Path $out 'jtag2updi-fixed.hex'
+Get-FileHash $masterHex -Algorithm SHA256
+```
+
+The required SHA-256 is
+`19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d`. Copy
+that exact HEX to Android shared storage, then verify it there before writing:
+
+```powershell
+$termuxHost = 'TERMUX_USER@TERMUX_HOST'
+$remoteHex = "${termuxHost}:/storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-19889521.hex"
+scp -P 8022 $masterHex $remoteHex
+```
+
+```sh
+MASTER_HEX=/storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-19889521.hex
+echo "19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d  $MASTER_HEX" | sha256sum -c -
+bash "$AF" flash-platform --programmer arduinoisp \
+  --isp-baud 19200 --yes --usb-device "$UNO_USB" nano "$MASTER_HEX"
+```
+
+The uploader checks the target signature again, chip-erases the Nano, writes
+the image, and reads back every affected flash page. `--yes` acknowledges the
+erase. The Nano's existing sketch and bootloader are replaced; this strict
+JTAG2UPDI image is intended to run without the Arduino bootloader. In the
+verified run, all 119 pages were verified and a post-flash signature query
+again returned `1E950F`.
+
+The default Uno command
+`flash-sketch --platform uno --usb-device "$UNO_USB" ArduinoISP.ino` uses the
+Uno's serial bootloader; it is not the same as ArduinoISP-over-SPI. In the
+recorded session, that serial upload compiled the canonical sketch but did
+not synchronize (`resp=0x00`), so it wrote nothing. The Uno had to be running
+ArduinoISP before it could program the Nano over SPI.
+
+If the Uno bootloader does not respond, ArduinoISP can itself be installed
+over ISP from another board already running ArduinoISP. With the Nano as that
+temporary programmer, connect Nano D10 to Uno RESET, verify the Uno signature,
+and use the same `flash-sketch --platform uno --programmer arduinoisp` path
+with the Arduino IDE's bundled canonical ArduinoISP example. Reverse the D10
+wire afterward so Uno D10 controls Nano RESET for programming the Nano master.
+
 ### Nano serial LED command test
 
 The `NanoMasterBlink` test sketch uses the Nano's built-in LED, blinks at 1 Hz
@@ -759,19 +853,35 @@ under `$ROOT/attiny1614`, install the updated CLI and copy
 
 ```sh
 chmod 700 ~/comprehensive_test_nano.sh
-NANO_USB=/dev/bus/usb/001/011
+andruino-flash devices
+NANO_USB=/dev/bus/usb/001/012
+andruino-flash bus --usb-device "$NANO_USB" MODE COMM
+andruino-flash bus --usb-device "$NANO_USB" DISCOVER
 ~/comprehensive_test_nano.sh "$NANO_USB"
 ```
 
 Replace the example USB path with the current path from `andruino-flash devices`.
+Do not continue unless `DISCOVER` reports
+`OK NODES 1,2,3,4,5,6,7`. The test expects the Nano's D5 communication bus and
+D6 UPDI/flashing connection to be wired to the node system, with shared
+ground. If discovery reports no nodes, check those connections, node power,
+and set `MODE COMM` before retrying.
+
 The script discovers all seven nodes, verifies initial PING,
 rebuilds and reflashes each address-specific sketch with AVRDUDE read-back
 verification, then tests status/version, LED/blink, UPDI gating, virtual
 valve/motor commands, stop, motion status, and encoder responses. It restores
 COMM mode and turns the LEDs off afterward. Keep actuator loads disconnected:
-the generic `BlinkNodeN` firmware only verifies logical command responses and
-does not validate physical motors, valves, or sensors. The test runs once; it
-flashes each node once. Use `--no-flash` for later communication-only reruns.
+the script sends motor and valve commands, while the generic `BlinkNodeN`
+firmware only verifies logical command responses and does not validate
+physical motors, valves, or sensors. The test runs once; it flashes each node
+once. Use `--no-flash` for later communication-only reruns.
+
+The 2026-11-28 Nano USB-C run completed all 175 checks with zero failures and
+read-back verified 6,140 flash bytes for each node. A `BUS_RESTORE_WARN` was
+logged during the Node 7 flash because a restore response exceeded the app's
+size limit; the subsequent `MODE COMM` succeeded and the remaining tests
+passed. See the [verified baseline](VERIFIED_BASELINE.md) for the full result.
 
 To rerun only communications and command checks after a failed test, without
 reflashing the nodes, pass `--no-flash` before the USB path:
@@ -806,7 +916,11 @@ Common problems:
   to the same adapter after reconnecting.
 - **`programmer is not responding`:** verify adapter selection, target
   platform, Nano bootloader baud, and whether the selected board is currently
-  running its bootloader or JTAG2UPDI firmware as required.
+  running its bootloader or JTAG2UPDI firmware as required. The default
+  `-c arduino` upload requires a responsive serial bootloader; `resp=0x00`
+  means the bootloader handshake did not succeed. ArduinoISP-over-SPI is a
+  separate path and requires a board already running ArduinoISP plus the
+  correct RESET/MOSI/MISO/SCK wiring.
 - **ATtiny sign-on or UPDI error:** confirm common ground, target power,
   compatible logic levels, UPDI wiring, and JTAG2UPDI firmware on the selected
   programmer. Try `andruino-flash signature --usb-device "$UNO_USB"` (or
