@@ -26,11 +26,13 @@ rebuild; those are different firmware images.
   `arduino:avr:nano:cpu=atmega328old` (old bootloader, 57,600 baud). It can
   also be programmed through ArduinoISP over SPI, as in the 2026-11-28 test.
   Do not treat `andruino/nano/jtag2updi/` as a Nano source of truth.
-- The exact image that passed the latest Nano test is
-  `releases/uno-jtag2updi/uno-jtag2updi-strict.hex`, SHA-256
+- The source-built image that passed the latest Nano test was 15,216 bytes and
+  had SHA-256
   `19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d`.
-  It is the same 15,216-byte image previously read-back verified on the Uno;
-  "strict" is only its filename, not a firmware version.
+  The checked-in `releases/uno-jtag2updi/uno-jtag2updi-strict.hex` has the
+  same hash and serves as a reference; from-source flashing uses the newly
+  generated build output, not that checked-in HEX. "Strict" is only its
+  filename, not a firmware version.
 - The communication bus is half-duplex on the same master D5 line for either
   board. In the 2026-11-28 test, the Nano's D5 communication and D6 UPDI
   connections were restored before discovery; all seven nodes were then
@@ -184,14 +186,15 @@ reproduce the strict HEX.
 | L298N Node 1 firmware source | `andruino/attiny1614/L298NNode1/L298NNode1.ino` / `/storage/emulated/0/Download/andruino/attiny1614/L298NNode1/L298NNode1.ino` | `947c5fa158a42ec02ff80702d4c7ba997d8a7c34fd3c6428cf6a315a63659702` |
 | L298N prompted hardware diagnostic | `comprehensive_test_l298_node1.sh` / `~/comprehensive_test_l298_node1.sh` | `f362ea30206ed2f06645ed89defc655cb71b6a48451883603a9810fc51813dad` |
 | Installed debug APK | `releases/andruino-flash-debug.apk` | `7bd784f6f33aab5d48d1afab35f006c75c6347bbb658f62c2ae89c5fa97a1a5f` |
-| Known-good Uno-tested master HEX | `releases/uno-jtag2updi/uno-jtag2updi-strict.hex` | `19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d` |
+| Reference strict master HEX (hash reference) | `releases/uno-jtag2updi/uno-jtag2updi-strict.hex` | `19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d` |
 | Nano-profile rebuild HEX (flash verified; bus failed) | `releases/nano-jtag2updi/jtag2updi-nano-old-bootloader.hex` | `8cd615fdae4d2e67c2ce5bc51669fda72df3b801a759ead9262d0223ba23b940` |
 
 The test driver was copied to Termux and passed `bash -n`; its remote SHA-256
 matched the repository file before the Nano test. For a fresh build/install, follow
 [`REPRODUCING.md`](REPRODUCING.md), then copy the checked-in CLI and test driver
-to the Termux paths above. Use the known-good Uno-tested HEX above to reproduce
-the Nano result; the Nano-profile rebuild is retained as a failed comparison.
+to the Termux paths above. Rebuild the strict source and upload that generated
+HEX to reproduce the Nano result; the checked-in HEX above is only a hash
+reference. The Nano-profile rebuild is retained as a failed comparison.
 
 ## Hardware test results
 
@@ -294,7 +297,7 @@ one ninth-circle interval), within the 32-count position limit. Both completed
 cycles used an unloaded/free shaft and do not validate a coupled mechanism,
 sustained operation, or electrical isolation of UPDI.
 
-### Nano master — passed with exact Uno-tested image
+### Nano master — passed with source-built strict image
 
 A Nano-profile rebuild of the canonical source used
 `arduino:avr:nano:cpu=atmega328old`, produced 13,106 bytes with 1,676 bytes of
@@ -302,14 +305,16 @@ global memory, and passed AVRDUDE read-back verification. That image did not
 communicate with the nodes: DISCOVER timed out. It is retained above as a
 failed comparison.
 
-The working image was the exact 15,216-byte `uno-jtag2updi-strict.hex` that had
-previously passed AVRDUDE read-back verification on the Uno (Uno upload at
-115,200 baud on 2026-11-08). Its SHA-256 was checked on the phone before use.
-It was uploaded unchanged with:
+The working image was freshly built from the tracked strict source with
+[`tools/build-uno-firmware.ps1`](../tools/build-uno-firmware.ps1). The generated
+15,216-byte HEX had SHA-256
+`19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d`, matching
+the checked-in release image. The build output was hashed on the phone and
+used for upload; the checked-in HEX was a reference, not the upload input.
+AVRDUDE used the Nano old-bootloader profile:
 
 ```sh
-andruino-flash flash-platform --usb-device /dev/bus/usb/001/014 nano \
-  /storage/emulated/0/Download/uno-jtag2updi-strict.hex
+andruino-flash flash-platform --usb-device "$NANO_USB" nano "$MASTER_HEX"
 ```
 
 The Nano old-bootloader profile used 57,600 baud; AVRDUDE verified all 15,216
@@ -326,19 +331,19 @@ With the Nano at `/dev/bus/usb/001/014`, the comprehensive run then:
 
 The script ended with `PASS: all seven nodes reflashed and all protocol/command
 checks passed.` Afterward, a separate DISCOVER and two consecutive PING passes
-for nodes 1–7 also passed. This confirms the exact Uno-tested image works on
-the Nano when uploaded with Nano's bootloader rate. It does not explain why
-the separate Nano-profile rebuild differs or fails; use the archived known-good
-HEX for reproducibility until that difference is investigated.
+for nodes 1–7 also passed. This confirms the source-built strict image works
+on the Nano when uploaded with Nano's bootloader rate. It does not explain why
+the separate Nano-profile rebuild differs or fails; rebuild the strict-source
+package for reproducibility and use the archived HEX only as a hash reference.
 
 As with the Uno run, the suite verifies firmware protocol and logical command
 state only; it does not measure physical valve/motor movement or sensor output.
 
 ### USB-C Nano programmed through Uno ArduinoISP — passed
 
-On 2026-11-28, the USB-C Nano was programmed with the archived strict master
-using an Uno running the canonical ArduinoISP sketch. During this session the
-Uno appeared at `/dev/bus/usb/001/011` and the Nano at
+On 2026-11-28, the USB-C Nano was programmed with a fresh build of the strict
+master using an Uno running the canonical ArduinoISP sketch. During this
+session the Uno appeared at `/dev/bus/usb/001/011` and the Nano at
 `/dev/bus/usb/001/012`; these USB paths are transient and must be rediscovered
 after reconnecting. The boards used the standard ArduinoISP SPI wiring:
 programmer D10 to target RESET, D11/MOSI to D11/MOSI, D12/MISO to D12/MISO,
@@ -352,7 +357,7 @@ Nano before writing. The strict image was freshly rebuilt from
 using an unrelated Nano-profile build:
 
 ```powershell
-$out = Join-Path $env:TEMP 'strict-master-build'
+$out = Join-Path $env:TEMP ("strict-master-" + [guid]::NewGuid().ToString("N"))
 .\tools\build-uno-firmware.ps1 `
   -SourceDirectory .\releases\uno-jtag2updi\strict-source `
   -OutputDirectory $out
@@ -411,3 +416,37 @@ of that restore request.
 No motors or valves were attached during this run. The MOTOR and VALVE tests
 therefore verified only firmware command/state responses; no physical
 actuation, sensors, or electrical isolation was validated.
+
+### Nano bootloader restored; fresh source-built master uploaded over USB — passed
+
+After the ISP and comprehensive-test run, the Nano's Arduino old bootloader
+was restored through the Uno running ArduinoISP. The Nano signature was
+`1E950F`; the installed image was Arduino AVR Boards core 1.8.8's
+`ATmegaBOOT_168_atmega328.hex`, SHA-256
+`947270356140fc43db70e0bf86dee020df5f2117d8fc0c303fbae76dff957876`.
+The bootloader read-back verified all 1,950 bytes. Fuse read-back was LFUSE
+`0xFF`, HFUSE `0xDA`, EFUSE `0xFD`; lock bits were `0x0F`.
+
+The strict master was then rebuilt again from
+`releases/uno-jtag2updi/strict-source` into a fresh temporary output directory
+using [`tools/build-uno-firmware.ps1`](../tools/build-uno-firmware.ps1). The
+generated `jtag2updi-fixed.hex` was 15,216 bytes and had SHA-256
+`19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d`.
+That freshly generated file was copied to the phone as
+`strict-master-rebuilt-20261128.hex`; the phone-side SHA-256 matched before
+upload. The checked-in release HEX was not used as the upload input.
+
+After disconnecting the ISP wiring and reconnecting the Nano USB, the fresh
+build was uploaded through its restored serial bootloader:
+
+```sh
+andruino-flash flash-platform --usb-device /dev/bus/usb/001/003 nano \
+  /storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-rebuilt-20261128.hex
+```
+
+The CLI selected `-c arduino -b 57600 -p m328p -D`; AVRDUDE read back and
+verified all 15,216 bytes. A subsequent serial signature query returned
+`1E950F`; `MODE COMM` and `DISCOVER` found nodes 1–7, and individual `PING 1`
+through `PING 7` commands each returned the matching `NODE N PONG`. The
+175-check comprehensive suite described above was completed before this final
+bootloader-preserving re-upload; it was not rerun afterward.

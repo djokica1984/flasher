@@ -171,7 +171,6 @@ From the PC checkout, push the helper to shared Downloads:
 
 ```powershell
 adb push tools/andruino-flash /sdcard/Download/andruino-flash
-adb push releases/uno-jtag2updi/uno-jtag2updi-strict.hex /sdcard/Download/uno-jtag2updi-strict.hex
 ```
 
 In Termux, install it in `~/bin` and add that directory to the shell `PATH`:
@@ -200,9 +199,10 @@ files or hashes:
 
 - The archived baseline image is
   `releases/uno-jtag2updi/uno-jtag2updi-strict.hex`, SHA-256
-  `19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d`.
-  It is used for the Nano test and the historical seven-node test. It does not
-  forward the bounded `MOVE` commands required by the L298N cycle.
+  `19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d`. Treat
+  this checked-in HEX as a hash reference when doing a source rebuild; the
+  source-built artifact is the flash input. The image does not forward the
+  bounded `MOVE` commands required by the L298N cycle.
 - The task-specific Uno image is built from
   `$ROOT/uno/uno-jtag2updi-strict` with `build-strict-master.sh`. Its SHA-256
   is `da81995aad8792513af0e7d5a3aa28956d7c2c1abb465b91e2f9521ce31f96cd`;
@@ -218,7 +218,7 @@ Arduino AVR Boards `1.8.8` and AVR-GCC `7.3.0-atmel3.6.1-arduino7`, run from
 the repository root in PowerShell:
 
 ```powershell
-$output = Join-Path $env:TEMP "uno-jtag2updi-strict-build"
+$output = Join-Path $env:TEMP ("strict-source-" + [guid]::NewGuid().ToString("N"))
 .\tools\build-uno-firmware.ps1 `
   -SourceDirectory ".\releases\uno-jtag2updi\strict-source" `
   -OutputDirectory $output
@@ -227,9 +227,27 @@ Get-FileHash (Join-Path $output "jtag2updi-fixed.hex") -Algorithm SHA256
 
 The expected SHA-256 is
 `19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d`.
-This was verified as a byte-for-byte HEX match. The Termux Arduino CLI build
-does not reproduce this image; do not substitute it when rebuilding the strict
-master firmware.
+The Termux Arduino CLI build does not reproduce this image; do not substitute
+it when rebuilding the strict master firmware. The archived source's
+`jtag2updi.ino` is empty; the implementation is in the companion C++ files.
+The custom builder compiles those source files and the Arduino core. Therefore
+`flash-sketch` on that `.ino` is not a source build of this firmware.
+
+For every source-based flash, use the HEX produced by that build. AVRDUDE
+accepts a HEX for programming, so the subsequent `flash-platform` command is
+expected; it must point to the just-built output, not the checked-in reference
+HEX. For example, transfer and hash-check the generated output:
+
+```powershell
+$termuxHost = 'TERMUX_USER@TERMUX_HOST'
+$remoteHex = "${termuxHost}:/storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-source-build.hex"
+scp -P 8022 (Join-Path $output "jtag2updi-fixed.hex") $remoteHex
+```
+
+```sh
+MASTER_HEX=/storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-source-build.hex
+echo "19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d  $MASTER_HEX" | sha256sum -c -
+```
 
 ## 5. Sketch layout and board profiles
 
@@ -402,7 +420,7 @@ the custom builder compiles the companion C++ source files and reproduces the
 known-good image:
 
 ```powershell
-$out = Join-Path $env:TEMP 'strict-master-build'
+$out = Join-Path $env:TEMP ("strict-master-" + [guid]::NewGuid().ToString("N"))
 .\tools\build-uno-firmware.ps1 `
   -SourceDirectory .\releases\uno-jtag2updi\strict-source `
   -OutputDirectory $out
@@ -416,12 +434,12 @@ that exact HEX to Android shared storage, then verify it there before writing:
 
 ```powershell
 $termuxHost = 'TERMUX_USER@TERMUX_HOST'
-$remoteHex = "${termuxHost}:/storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-19889521.hex"
+$remoteHex = "${termuxHost}:/storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-source-build.hex"
 scp -P 8022 $masterHex $remoteHex
 ```
 
 ```sh
-MASTER_HEX=/storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-19889521.hex
+MASTER_HEX=/storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-source-build.hex
 echo "19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d  $MASTER_HEX" | sha256sum -c -
 bash "$AF" flash-platform --programmer arduinoisp \
   --isp-baud 19200 --yes --usb-device "$UNO_USB" nano "$MASTER_HEX"
@@ -440,6 +458,61 @@ Uno's serial bootloader; it is not the same as ArduinoISP-over-SPI. In the
 recorded session, that serial upload compiled the canonical sketch but did
 not synchronize (`resp=0x00`), so it wrote nothing. The Uno had to be running
 ArduinoISP before it could program the Nano over SPI.
+
+### Restore the Nano bootloader and upload a fresh source build
+
+The strict JTAG2UPDI master does not include an Arduino bootloader. To restore
+normal Nano USB uploads, keep the Uno running ArduinoISP and connected to the
+Nano over the SPI wiring above. The tested Nano was an ATmega328P with
+signature `1E950F`. Its bootloader was restored from Arduino AVR Boards core
+`1.8.8` using the Nano **old bootloader** image
+`bootloaders/atmega/ATmegaBOOT_168_atmega328.hex` (SHA-256
+`947270356140fc43db70e0bf86dee020df5f2117d8fc0c303fbae76dff957876`), with
+LFUSE `0xFF`, HFUSE `0xDA`, EFUSE `0xFD`, and final lock bits `0x0F`.
+
+On Windows, locate and hash-check the core's bootloader file, then copy it to
+Android shared storage:
+
+```powershell
+$bootloader = Join-Path $env:LOCALAPPDATA `
+  'Arduino15\packages\arduino\hardware\avr\1.8.8\bootloaders\atmega\ATmegaBOOT_168_atmega328.hex'
+Get-FileHash $bootloader -Algorithm SHA256
+$termuxHost = 'TERMUX_USER@TERMUX_HOST'
+scp -P 8022 $bootloader `
+  "${termuxHost}:/storage/emulated/0/Download/ATmegaBOOT_168_atmega328.hex"
+```
+
+With `UNO_USB` set to the Uno's current USB path, the bundled AVRDUDE writes
+the bootloader through ArduinoISP at 19,200 baud:
+
+```sh
+BOOTLOADER_HEX=/storage/emulated/0/Download/ATmegaBOOT_168_atmega328.hex
+echo "947270356140fc43db70e0bf86dee020df5f2117d8fc0c303fbae76dff957876  $BOOTLOADER_HEX" | sha256sum -c -
+andruino-flash run --usb-device "$UNO_USB" -- \
+  -c stk500v1 -b 19200 -p m328p -e \
+  -U lfuse:w:0xFF:m -U hfuse:w:0xDA:m -U efuse:w:0xFD:m \
+  -U flash:w:"$BOOTLOADER_HEX":i -U lock:w:0x0F:m
+```
+
+The verified write read back the 1,950-byte bootloader and reported fuses
+`FF/DA/FD` and lock bits `0F`. Disconnect the ISP wiring after programming.
+Then build the strict master again from the tracked source using the
+`Shared JTAG2UPDI firmware` steps above, transfer that newly generated HEX,
+and verify its SHA-256 on the phone. Refresh `NANO_USB` with
+`andruino-flash devices`, then upload the generated file through the Nano's
+serial bootloader:
+
+```sh
+NANO_USB=/dev/bus/usb/001/003
+MASTER_HEX=/storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-source-build.hex
+andruino-flash flash-platform --usb-device "$NANO_USB" nano "$MASTER_HEX"
+```
+
+The Nano old-bootloader profile selects 57,600 baud and AVRDUDE's `-D` option,
+so this upload writes the just-built master without erasing the bootloader.
+The verified upload read back all 15,216 bytes. It was rebuilt from source
+immediately before uploading; the checked-in release HEX was only a hash
+reference and was not the upload input.
 
 If the Uno bootloader does not respond, ArduinoISP can itself be installed
 over ISP from another board already running ArduinoISP. With the Nano as that
@@ -487,9 +560,8 @@ andruino-flash flash-sketch --platform attiny1614 --node 1 --usb-device "$UNO_US
 andruino-flash flash-sketch --platform nano --usb-device "$NANO_USB" \
   "$ROOT/nano/Blink3000/Blink3000.ino"
 
-# Put the exact Uno-tested JTAG2UPDI image on the Nano using its old-bootloader profile.
-# First copy releases/uno-jtag2updi/uno-jtag2updi-strict.hex to this path.
-MASTER_HEX=/storage/emulated/0/Download/uno-jtag2updi-strict.hex
+# Rebuild the strict source as described above, then copy that generated HEX here.
+MASTER_HEX=/storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-source-build.hex
 echo "19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d  $MASTER_HEX" | sha256sum -c -
 andruino-flash flash-platform --usb-device "$NANO_USB" nano "$MASTER_HEX"
 andruino-flash flash-sketch --platform attiny1614 --node 1 --usb-device "$NANO_USB" \
@@ -545,10 +617,12 @@ selected board immediately.
 
 The verified bus firmware supports either the **Uno or classic Nano
 JTAG2UPDI master** and up to seven ATtiny1614 nodes. The full test passed on
-both boards when the exact Uno-tested master HEX was used on Nano with the
-old-bootloader upload profile. A separate Nano-profile rebuild did not
-communicate; use the archived known-good HEX and see the
-[verified baseline](VERIFIED_BASELINE.md). Connect master D5 to each node's PB3/RX signal through its own
+both boards when the strict master was built from its tracked source and
+uploaded to the Nano with the old-bootloader profile. The generated HEX matched
+the archived known-good image; use the source build, not the checked-in HEX, as
+the from-scratch flash input. A separate Nano-profile rebuild of a different
+source tree did not communicate; see the [verified baseline](VERIFIED_BASELINE.md).
+Connect master D5 to each node's PB3/RX signal through its own
 1 kOhm series resistor; connect each node's PB2/TX signal to the same bus
 through its own 1 kOhm series resistor. Use the pinout for your exact ATtiny
 package or breakout board to locate PB3 and PB2; do not rely on package pin

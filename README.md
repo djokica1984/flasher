@@ -117,17 +117,16 @@ andruino-flash flash-sketch --platform uno --usb-device "$UNO_USB" \
 andruino-flash flash-sketch --platform nano --usb-device "$NANO_USB" \
   "$ROOT/nano/Blink1000/Blink1000.ino"
 
-# Uno master and its ATtiny: build and flash the verified strict master image.
+# Build the strict source on Windows with tools/build-uno-firmware.ps1,
+# transfer that generated HEX to this path, then use it for the Uno/Nano.
 MASTER_HEX=/storage/emulated/0/Download/uno-jtag2updi-strict-source-build.hex
-proot-distro login ubuntu -- bash \
-  "$ROOT/uno/uno-jtag2updi-strict/build-strict-master.sh" \
-  "$ROOT/uno/uno-jtag2updi-strict" "$MASTER_HEX"
 echo "19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d  $MASTER_HEX" | sha256sum -c -
+# Uno master and its ATtiny.
 andruino-flash flash-platform --usb-device "$UNO_USB" uno "$MASTER_HEX"
 andruino-flash flash-sketch --platform attiny1614 --node 1 --usb-device "$UNO_USB" \
   "$ROOT/attiny1614/BlinkNode1/BlinkNode1.ino"
 
-# Nano master: use the exact Uno-tested image with the Nano upload profile.
+# Nano master: use the same generated HEX with the old-bootloader upload profile.
 andruino-flash flash-platform --usb-device "$NANO_USB" nano "$MASTER_HEX"
 andruino-flash flash-sketch --platform attiny1614 --usb-device "$NANO_USB" \
   "$ROOT/attiny1614/Blink1000/Blink1000.ino"
@@ -168,7 +167,11 @@ on its EESAVE fuse. See
 
 The reciprocal setup—an Uno running ArduinoISP programming the Nano's strict
 JTAG2UPDI master over SPI—was verified on 2026-11-28, followed by the complete
-seven-node Nano test. See
+seven-node Nano test. For a from-source reflash, rebuild
+`releases/uno-jtag2updi/strict-source` with `tools/build-uno-firmware.ps1`,
+then upload that generated HEX; the checked-in release HEX is a hash reference,
+not the source compilation step. The Nano's bootloader was later restored and
+the freshly rebuilt master was verified over USB serial. See
 [the Uno-to-Nano recovery and test procedure](docs/REPRODUCING.md#using-an-uno-running-arduinoisp-to-program-the-nano-master)
 and the [verified baseline](docs/VERIFIED_BASELINE.md).
 
@@ -194,11 +197,15 @@ Reflash ArduinoISP before using the Nano as an SPI programmer again. See
 ### Uno/Nano control bus
 
 The verified strict-source JTAG2UPDI master firmware supports up to seven
-addressed ATtiny1614 nodes on the same D5 half-duplex bus. Use the complete
-`andruino/uno/uno-jtag2updi-strict` source package and its hash-checked builder
-for an Uno. For a Nano, use the exact strict HEX with Nano's old-bootloader
-profile. Do not use `flash-sketch` on `andruino/uno/jtag2updi/jtag2updi.ino`
-for this system: that CLI build is not the verified strict master image.
+addressed ATtiny1614 nodes on the same D5 half-duplex bus. For the archived
+baseline used by the seven-node test, rebuild
+`releases/uno-jtag2updi/strict-source` with `tools/build-uno-firmware.ps1` and
+upload that generated HEX to either board (using Nano's old-bootloader profile
+for the Nano). The separate
+`andruino/uno/uno-jtag2updi-strict` package is a task-specific Uno image for the
+L298N test. Do not use `flash-sketch` on
+`andruino/uno/jtag2updi/jtag2updi.ino` for this system: that CLI build is not
+the verified strict master image.
 A single-node Uno test is documented in
 [docs/REPRODUCING.md](docs/REPRODUCING.md); exact outcomes are in
 [docs/VERIFIED_BASELINE.md](docs/VERIFIED_BASELINE.md).
