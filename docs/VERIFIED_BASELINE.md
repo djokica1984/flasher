@@ -320,6 +320,28 @@ andruino-flash flash-platform --usb-device "$NANO_USB" nano "$MASTER_HEX"
 The Nano old-bootloader profile used 57,600 baud; AVRDUDE verified all 15,216
 bytes.
 
+On 2026-11-28, the new Andruino `flash-sketch --strict-master` path was tested
+end to end on the USB-C Nano. It compiled the transferred
+`strict-source/jtag2updi.ino` using `build-strict-master.sh`, produced
+`strict-source/jtag2updi.ino.hex` with the same SHA-256, and flashed that exact
+generated file through the Nano's old-bootloader profile. AVRDUDE verified all
+15,216 bytes. The Nano appeared at `/dev/bus/usb/001/003` during this run; that
+USB path is transient. After upload, DISCOVER reported nodes 1–7 and PING for
+each node returned PONG. The full comprehensive test was then run against
+this same Nano master:
+
+- all seven address-specific Blink sketches were reflashed, with 6,140 bytes
+  read-back verified per node;
+- all 175 checks across discovery, communication, status, version, LED/blink,
+  UPDI enable/disable, valve/motor commands, stop, encoder/angle, and mode/
+  selection passed.
+
+Some node uploads logged non-fatal `BUS_RESTORE_WARN` messages because the
+restore response exceeded the size limit. Subsequent protocol checks
+succeeded, and the script ended with
+`PASS: all seven nodes reflashed and all protocol/command checks passed.`
+This is a protocol/state test, not a physical actuator or sensor test.
+
 With the Nano at `/dev/bus/usb/001/014`, the comprehensive run then:
 
 - discovered nodes 1–7 and passed initial PING for each;
@@ -360,7 +382,8 @@ using an unrelated Nano-profile build:
 $out = Join-Path $env:TEMP ("strict-master-" + [guid]::NewGuid().ToString("N"))
 .\tools\build-uno-firmware.ps1 `
   -SourceDirectory .\releases\uno-jtag2updi\strict-source `
-  -OutputDirectory $out
+  -OutputDirectory $out `
+  -UseSketchEntry
 Get-FileHash (Join-Path $out 'jtag2updi-fixed.hex') -Algorithm SHA256
 ```
 

@@ -7,7 +7,7 @@ request_id="cli-$(date +%s)-$$-$RANDOM"
 result_dir="${ANDRUINO_RESULT_DIR:-/storage/emulated/0/Download/AndruinoFlash}"
 result_file="$result_dir/$request_id.log"
 sketch_root="${ANDRUINO_SKETCH_ROOT:-/storage/emulated/0/Download/andruino}"
-usage="Usage: andruino-flash startup [--usb-device PATH] [--mode COMM|FLASH] | devices | serial --usb-device PATH [--baud RATE] COMMAND... | bus --usb-device PATH PING|STATUS|VERSION NODE | MOVE NODE FORWARD|REVERSE 1..512 | BLINK NODE 50..60000 | SELECT NODE | DISCOVER | MODE COMM|FLASH | UPDI ENABLE|DISABLE NODE | build [--platform uno|nano|attiny1614] [SKETCH_DIR_OR_INO...] | flash-sketch [--platform uno|nano|attiny1614] [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--yes] [--node 1..7] [--usb-device PATH] SKETCH_DIR_OR_INO | flash-platform [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--yes] [--node 1..7] [--usb-device PATH] uno|nano|attiny1614 HEX | signature [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--usb-device PATH] | flash [--usb-device PATH] HEX | run [--usb-device PATH] -- AVRDUDE_OPTIONS..."
+usage="Usage: andruino-flash startup [--usb-device PATH] [--mode COMM|FLASH] | devices | serial --usb-device PATH [--baud RATE] COMMAND... | bus --usb-device PATH PING|STATUS|VERSION NODE | MOVE NODE FORWARD|REVERSE 1..512 | BLINK NODE 50..60000 | SELECT NODE | DISCOVER | MODE COMM|FLASH | UPDI ENABLE|DISABLE NODE | build [--platform uno|nano|attiny1614] [SKETCH_DIR_OR_INO...] | flash-sketch [--strict-master] [--platform uno|nano|attiny1614] [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--yes] [--node 1..7] [--usb-device PATH] SKETCH_DIR_OR_INO | flash-platform [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--yes] [--node 1..7] [--usb-device PATH] uno|nano|attiny1614 HEX | signature [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--usb-device PATH] | flash [--usb-device PATH] HEX | run [--usb-device PATH] -- AVRDUDE_OPTIONS..."
 usb_device_path=""
 service_action="run"
 avrdude_args=()
@@ -77,7 +77,7 @@ build_sketch_dir() {
         platform="$(platform_for_sketch_dir "$sketch_dir")"
     fi
     if [[ "$platform" == "nano" && "$sketch_name" == "jtag2updi" ]]; then
-        echo "Nano JTAG2UPDI source builds are disabled; use the verified uno-jtag2updi-strict.hex image." >&2
+        echo "Generic Nano JTAG2UPDI builds are disabled; use flash-sketch --strict-master with the reconstructed jtag2updi.ino." >&2
         return 2
     fi
     fqbn="$(fqbn_for_platform "$platform")"
@@ -130,11 +130,41 @@ build_all_sketches() {
         sketch_dir="$(sketch_dir_for "$sketch")"
         platform="$(platform_for_sketch_dir "$sketch_dir")"
         if [[ "$platform" == "nano" && "$(basename -- "$sketch_dir")" == "jtag2updi" ]]; then
-            echo "Skipping Nano JTAG2UPDI source build; use the verified uno-jtag2updi-strict.hex image." >&2
+            echo "Skipping generic Nano JTAG2UPDI build; use flash-sketch --strict-master with the reconstructed jtag2updi.ino." >&2
             continue
         fi
         build_sketch_dir "$sketch_dir" "$platform" "$sketch_dir"
     done
+}
+
+build_strict_master_sketch() {
+    local sketch="$1"
+    local platform="$2"
+    local sketch_dir builder output_hex
+    if [[ ! -f "$sketch" ]]; then
+        echo "Strict master sketch entry point does not exist: $sketch" >&2
+        return 2
+    fi
+    sketch_dir="$(cd -- "$(dirname -- "$sketch")" && pwd -P)"
+    if [[ "$(basename -- "$sketch")" != "jtag2updi.ino" ]]; then
+        echo "--strict-master requires the reconstructed jtag2updi.ino entry point" >&2
+        return 2
+    fi
+    if [[ "$platform" != "uno" && "$platform" != "nano" ]]; then
+        echo "--strict-master supports only Uno or Nano targets" >&2
+        return 2
+    fi
+    builder="$sketch_dir/build-strict-master.sh"
+    if [[ ! -f "$builder" ]]; then
+        echo "Strict master builder is missing: $builder" >&2
+        return 2
+    fi
+    if ! command -v proot-distro >/dev/null 2>&1; then
+        echo "proot-distro is not installed in Termux" >&2
+        return 1
+    fi
+    output_hex="$sketch_dir/jtag2updi.ino.hex"
+    proot-distro login ubuntu -- bash "$builder" "$sketch_dir" "$output_hex"
 }
 
 run_avrdude() {
@@ -521,9 +551,14 @@ case "$action" in
         shift
         requested_platform=""
         requested_node=""
+        strict_master=0
         sketch=""
         while [[ "$#" -gt 0 ]]; do
             case "$1" in
+                --strict-master)
+                    strict_master=1
+                    shift
+                    ;;
                 --programmer)
                     if [[ "$#" -lt 2 || -z "$2" ]]; then
                         echo "--programmer requires avrdude or arduinoisp" >&2
@@ -605,8 +640,17 @@ case "$action" in
             echo "--node can only be used when flashing an ATtiny1614 sketch" >&2
             exit 2
         fi
-        build_sketch_dir "$sketch_dir" "$platform" "$sketch_dir"
-        flash_platform "$platform" "$sketch_dir/$(basename -- "$sketch_dir").ino.hex"
+        if [[ "$strict_master" -eq 1 ]]; then
+            strict_sketch="$sketch"
+            if [[ -d "$sketch" ]]; then
+                strict_sketch="$sketch_dir/jtag2updi.ino"
+            fi
+            build_strict_master_sketch "$strict_sketch" "$platform"
+            flash_platform "$platform" "$sketch_dir/jtag2updi.ino.hex"
+        else
+            build_sketch_dir "$sketch_dir" "$platform" "$sketch_dir"
+            flash_platform "$platform" "$sketch_dir/$(basename -- "$sketch_dir").ino.hex"
+        fi
         exit $?
         ;;
     flash-platform)

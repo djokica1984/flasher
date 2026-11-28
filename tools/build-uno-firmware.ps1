@@ -1,7 +1,8 @@
 param(
     [string]$ArduinoRoot = "$env:LOCALAPPDATA\Arduino15",
     [string]$OutputDirectory = "$PSScriptRoot\..\releases\uno-jtag2updi",
-    [string]$SourceDirectory = "$PSScriptRoot\..\andruino\uno\uno-jtag2updi-strict"
+    [string]$SourceDirectory = "$PSScriptRoot\..\andruino\uno\uno-jtag2updi-strict",
+    [switch]$UseSketchEntry
 )
 
 $ErrorActionPreference = 'Stop'
@@ -22,9 +23,24 @@ $objcopy = Join-Path $toolPath 'bin\avr-objcopy.exe'
 New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
 $incs = @("-I$corePath\cores\arduino", "-I$corePath\variants\standard", "-I$corePath\libraries\SoftwareSerial\src", "-I$corePath\libraries\EEPROM\src", "-I$root")
 $objects = @()
-Get-ChildItem $root -Filter '*.cpp' | ForEach-Object {
+$entryPoint = $null
+if ($UseSketchEntry) {
+    $entryPoint = Join-Path $root 'jtag2updi.ino'
+    if (-not (Test-Path -LiteralPath $entryPoint)) { throw "Sketch entry point not found: $entryPoint" }
+}
+$sourceFiles = Get-ChildItem $root -Filter '*.cpp'
+if ($UseSketchEntry -and $sourceFiles.Name -notcontains 'jtag2updi.cpp') {
+    throw "Sketch implementation not found: $(Join-Path $root 'jtag2updi.cpp')"
+}
+$sourceFiles | ForEach-Object {
     $object = Join-Path $OutputDirectory ($_.BaseName + '.o')
-    & $gcc @('-c', '-std=gnu++11', '-mmcu=atmega328p', '-DF_CPU=16000000L', '-Os', '-ffunction-sections', '-fdata-sections', '-fno-exceptions') $incs '-o' $object $_.FullName
+    $source = $_.FullName
+    $compileOptions = @()
+    if ($UseSketchEntry -and $_.Name -eq 'jtag2updi.cpp') {
+        $source = $entryPoint
+        $compileOptions = @('-x', 'c++')
+    }
+    & $gcc @compileOptions @('-c', '-std=gnu++11', '-mmcu=atmega328p', '-DF_CPU=16000000L', '-Os', '-ffunction-sections', '-fdata-sections', '-fno-exceptions') $incs '-o' $object $source
     if ($LASTEXITCODE) { throw "Compile failed: $($_.Name)" }
     $objects += $object
 }

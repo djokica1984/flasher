@@ -221,17 +221,21 @@ the repository root in PowerShell:
 $output = Join-Path $env:TEMP ("strict-source-" + [guid]::NewGuid().ToString("N"))
 .\tools\build-uno-firmware.ps1 `
   -SourceDirectory ".\releases\uno-jtag2updi\strict-source" `
-  -OutputDirectory $output
+  -OutputDirectory $output `
+  -UseSketchEntry
 Get-FileHash (Join-Path $output "jtag2updi-fixed.hex") -Algorithm SHA256
 ```
 
 The expected SHA-256 is
 `19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d`.
 The Termux Arduino CLI build does not reproduce this image; do not substitute
-it when rebuilding the strict master firmware. The archived source's
-`jtag2updi.ino` is empty; the implementation is in the companion C++ files.
-The custom builder compiles those source files and the Arduino core. Therefore
-`flash-sketch` on that `.ino` is not a source build of this firmware.
+it when rebuilding the strict master firmware. The upstream snapshot's
+`jtag2updi.ino` was empty; it now contains a small entry wrapper that includes
+the existing `jtag2updi.cpp`. `-UseSketchEntry` makes the custom builder compile
+that wrapper in place of `jtag2updi.cpp`, while compiling the remaining C++
+files and Arduino core as before. This produces the same HEX hash as the
+original direct-C++ build. The generic `flash-sketch` Arduino CLI path is not a
+replacement for this custom build.
 
 For every source-based flash, use the HEX produced by that build. AVRDUDE
 accepts a HEX for programming, so the subsequent `flash-platform` command is
@@ -248,6 +252,54 @@ scp -P 8022 (Join-Path $output "jtag2updi-fixed.hex") $remoteHex
 MASTER_HEX=/storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-source-build.hex
 echo "19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d  $MASTER_HEX" | sha256sum -c -
 ```
+
+### Compile and flash the strict `.ino` through Andruino Flash
+
+The Andruino CLI's `flash-sketch --strict-master` mode invokes the strict
+source builder in Ubuntu proot, verifies the generated HEX hash, then passes
+that same generated file to the flasher. Copy the complete source directory
+(including `build-strict-master.sh`) and the updated CLI script to Android:
+
+```powershell
+$termuxHost = 'TERMUX_USER@TERMUX_HOST'
+scp -P 8022 -r .\releases\uno-jtag2updi\strict-source `
+  "${termuxHost}:/storage/emulated/0/Download/andruino/uno/"
+scp -P 8022 .\tools\andruino-flash `
+  "${termuxHost}:/storage/emulated/0/Download/andruino-flash"
+```
+
+Then run this in Termux, replacing the USB path with the current Nano path
+reported by `andruino-flash devices`:
+
+```sh
+AF=/storage/emulated/0/Download/andruino-flash
+bash "$AF" devices
+STRICT_SOURCE=/storage/emulated/0/Download/andruino/uno/strict-source
+NANO_USB=/dev/bus/usb/001/REPLACE_WITH_NANO_PATH
+bash "$AF" flash-sketch --strict-master --platform nano \
+  --usb-device "$NANO_USB" "$STRICT_SOURCE/jtag2updi.ino"
+```
+
+The command builds `jtag2updi.ino.hex` beside the source, requires SHA-256
+`19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d`, and
+flashes that exact file. This Nano bootloader upload preserves the bootloader.
+For Uno-as-ISP programming instead, add
+`--programmer arduinoisp --isp-baud 19200 --yes` and set `--usb-device` to the
+Uno's path; ISP chip erase removes the Nano bootloader.
+
+For the full seven-node Nano test after flashing the source master, run the
+existing Termux comprehensive script. This reflashes each node's address-
+specific Blink sketch before running its protocol checks:
+
+```sh
+bash "$AF" startup --usb-device "$NANO_USB" --mode COMM
+andruino-flash() { bash "$AF" "$@"; }
+export -f andruino-flash
+bash "$HOME/comprehensive_test_nano.sh" "$NANO_USB"
+```
+
+The script tests firmware protocol and command state; it does not verify
+physical actuator movement or sensor readings.
 
 ## 5. Sketch layout and board profiles
 
@@ -415,15 +467,16 @@ Proceed only when the response is `ISP_SIGNATURE 1E950F`. This query reads the
 Nano's signature through the Uno and does not erase or write it.
 
 Build the master from the archived strict source on Windows. Do not use a
-generic Arduino CLI Nano build or the placeholder `.ino` as a replacement;
-the custom builder compiles the companion C++ source files and reproduces the
-known-good image:
+generic Arduino CLI Nano build as a replacement; use the custom builder's
+`-UseSketchEntry` mode to compile the reconstructed `.ino` wrapper and
+reproduce the known-good image:
 
 ```powershell
 $out = Join-Path $env:TEMP ("strict-master-" + [guid]::NewGuid().ToString("N"))
 .\tools\build-uno-firmware.ps1 `
   -SourceDirectory .\releases\uno-jtag2updi\strict-source `
-  -OutputDirectory $out
+  -OutputDirectory $out `
+  -UseSketchEntry
 $masterHex = Join-Path $out 'jtag2updi-fixed.hex'
 Get-FileHash $masterHex -Algorithm SHA256
 ```
@@ -570,8 +623,9 @@ andruino-flash flash-sketch --platform attiny1614 --node 1 --usb-device "$NANO_U
 
 **Important:** flashing a Blink sketch onto an Uno or Nano replaces the
 JTAG2UPDI firmware. For this verified system, restore the Uno using the
-strict-source builder and hash-checked HEX above; do not substitute a
-`flash-sketch` build of `jtag2updi.ino`.
+strict-source builder and hash-checked HEX above; do not substitute a standard
+`flash-sketch` build of `jtag2updi.ino`. Use `flash-sketch --strict-master`
+with the recovered strict-source package for the Android build-and-flash path.
 
 `flash-sketch` compiles the given source and flashes the resulting HEX beside
 it. For example, a sketch can be outside the named platform folders as long as
@@ -747,9 +801,9 @@ For a setup with one Uno master and only ATtiny1614 node 1 connected, use
 `comprehensive_test_uno_node1.sh` from the repository root. This script
 rebuilds and reflashes the strict-source Uno JTAG2UPDI image, then builds and
 flashes `attiny1614/BlinkNode1/BlinkNode1.ino` and runs the node 1 command
-checks. Do not use the current `andruino/uno/jtag2updi` source with
-`flash-sketch` for this master: its Termux Arduino CLI build is not the verified
-strict image.
+checks. Do not use the generic Arduino CLI build of the current
+`andruino/uno/jtag2updi` source for this master: use the strict-source package
+with `flash-sketch --strict-master`.
 
 The task-specific Uno source set is packaged under
 `andruino/uno/uno-jtag2updi-strict`; the recovered source snapshots are also
