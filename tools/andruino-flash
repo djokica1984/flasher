@@ -7,7 +7,7 @@ request_id="cli-$(date +%s)-$$-$RANDOM"
 result_dir="${ANDRUINO_RESULT_DIR:-/storage/emulated/0/Download/AndruinoFlash}"
 result_file="$result_dir/$request_id.log"
 sketch_root="${ANDRUINO_SKETCH_ROOT:-/storage/emulated/0/Download/andruino}"
-usage="Usage: andruino-flash startup [--usb-device PATH] [--mode COMM|FLASH] | devices | serial --usb-device PATH [--baud RATE] COMMAND... | bus --usb-device PATH PING|STATUS|VERSION NODE | MOVE NODE FORWARD|REVERSE 1..512 | BLINK NODE 50..60000 | SELECT NODE | DISCOVER | MODE COMM|FLASH | UPDI ENABLE|DISABLE NODE | build [--platform uno|nano|attiny1614] [SKETCH_DIR_OR_INO...] | flash-sketch [--strict-master] [--platform uno|nano|attiny1614] [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--yes] [--node 1..7] [--usb-device PATH] SKETCH_DIR_OR_INO | flash-platform [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--yes] [--node 1..7] [--usb-device PATH] uno|nano|attiny1614 HEX | signature [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--usb-device PATH] | flash [--usb-device PATH] HEX | run [--usb-device PATH] -- AVRDUDE_OPTIONS..."
+usage="Usage: andruino-flash startup [--usb-device PATH] [--mode COMM|FLASH] | devices | serial --usb-device PATH [--baud RATE] COMMAND... | bus --usb-device PATH VDD MASTER|[1-7] | PING|STATUS|VERSION NODE | MOVE NODE FORWARD|REVERSE 1..512 | BLINK NODE 50..60000 | SELECT NODE | DISCOVER | MODE COMM|FLASH | UPDI ENABLE|DISABLE NODE | voltages --usb-device PATH | build [--platform uno|nano|attiny1614] [SKETCH_DIR_OR_INO...] | flash-sketch [--strict-master] [--platform uno|nano|attiny1614] [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--yes] [--node 1..7] [--usb-device PATH] SKETCH_DIR_OR_INO | flash-platform [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--yes] [--node 1..7] [--usb-device PATH] uno|nano|attiny1614 HEX | signature [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--usb-device PATH] | flash [--usb-device PATH] HEX | run [--usb-device PATH] -- AVRDUDE_OPTIONS..."
 usb_device_path=""
 service_action="run"
 avrdude_args=()
@@ -242,6 +242,75 @@ run_bus_request() {
     run_avrdude
 }
 
+extract_bus_response() {
+    awk '/BUS_RESPONSE / { sub(/^.*BUS_RESPONSE /, ""); response=$0 } END { if (response == "") exit 1; print response }'
+}
+
+run_voltage_scan() {
+    local output response result=0 node_list node
+    local -a nodes
+
+    echo "Supply voltage estimates (internal references; millivolts)"
+
+    if ! output="$(run_bus_request "DISCOVER")"; then
+        printf '%s\n' "$output" >&2
+        return 1
+    fi
+    response="$(printf '%s\n' "$output" | extract_bus_response)" || {
+        echo "Node discovery did not return a bus response." >&2
+        return 1
+    }
+    if [[ "$response" == "OK NODES NONE" ]]; then
+        node_list="NONE"
+    elif [[ "$response" =~ ^OK[[:space:]]NODES[[:space:]][1-7](,[1-7])*$ ]]; then
+        node_list="${response#OK NODES }"
+        IFS=',' read -r -a nodes <<< "$node_list"
+    else
+        echo "Unexpected node discovery response: $response" >&2
+        return 1
+    fi
+
+    if ! output="$(run_bus_request "VDD MASTER")"; then
+        printf '%s\n' "$output" >&2
+        return 1
+    fi
+    response="$(printf '%s\n' "$output" | extract_bus_response)" || {
+        echo "Master VDD query did not return a bus response." >&2
+        return 1
+    }
+    if [[ ! "$response" =~ ^MASTER[[:space:]]VDD[[:space:]][0-9]+[[:space:]]mV$ ]]; then
+        echo "Unexpected master VDD response: $response" >&2
+        return 1
+    fi
+    printf '%s\n' "$response"
+
+    if [[ "$node_list" == "NONE" ]]; then
+        echo "No slave nodes discovered."
+        return 0
+    fi
+
+    for node in "${nodes[@]}"; do
+        if ! output="$(run_bus_request "VDD $node")"; then
+            printf 'Node %s VDD query failed.\n' "$node" >&2
+            printf '%s\n' "$output" >&2
+            result=1
+            continue
+        fi
+        response="$(printf '%s\n' "$output" | extract_bus_response)" || {
+            printf 'Node %s VDD query did not return a bus response.\n' "$node" >&2
+            result=1
+            continue
+        }
+        if [[ ! "$response" =~ ^NODE[[:space:]]+$node[[:space:]]VDD[[:space:]][0-9]+[[:space:]]mV$ ]]; then
+            printf 'Unexpected VDD response for node %s: %s\n' "$node" "$response" >&2
+            result=1
+            continue
+        fi
+        printf '%s\n' "$response"
+    done
+    return "$result"
+}
+
 run_isp_signature() {
     if [[ ! "$isp_baud" =~ ^[0-9]+$ || "$isp_baud" -le 0 ]]; then
         echo "--isp-baud must be a positive integer" >&2
@@ -326,7 +395,7 @@ startup_system() {
 flash_platform() {
     local platform="$1"
     local firmware="$2"
-    local expected_hash actual_hash
+    local expected_hash legacy_hash actual_hash
     if [[ ! -f "$firmware" ]]; then
         echo "Firmware file does not exist: $firmware" >&2
         return 2
@@ -337,7 +406,8 @@ flash_platform() {
         return 2
     fi
     if [[ "$platform" == "nano" && "$firmware" == *jtag2updi* ]]; then
-        expected_hash="19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d"
+        expected_hash="3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744"
+        legacy_hash="19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d"
         if ! command -v sha256sum >/dev/null 2>&1; then
             echo "sha256sum is required to verify the approved Nano JTAG2UPDI image." >&2
             return 1
@@ -346,9 +416,9 @@ flash_platform() {
             echo "Could not verify Nano JTAG2UPDI firmware: $firmware" >&2
             return 1
         fi
-        if [[ "$actual_hash" != "$expected_hash" ]]; then
-            echo "Refusing unverified Nano JTAG2UPDI image; use uno-jtag2updi-strict.hex." >&2
-            echo "Expected SHA-256: $expected_hash" >&2
+        if [[ "$actual_hash" != "$expected_hash" && "$actual_hash" != "$legacy_hash" ]]; then
+            echo "Refusing unverified Nano JTAG2UPDI image; use the verified baseline or VDD-enabled strict source build." >&2
+            echo "Approved SHA-256 values: $legacy_hash and $expected_hash" >&2
             return 2
         fi
     fi
@@ -426,6 +496,16 @@ case "$action" in
         startup_system "$@"
         exit $?;
         ;;
+    voltages)
+        shift
+        if [[ "$#" -ne 2 || "$1" != "--usb-device" || -z "$2" ]]; then
+            echo "$usage" >&2
+            exit 2
+        fi
+        usb_device_path="$2"
+        run_voltage_scan
+        exit $?
+        ;;
     bus)
         shift
         if [[ "${1:-}" != "--usb-device" || "$#" -lt 3 || -z "$2" ]]; then
@@ -436,6 +516,7 @@ case "$action" in
         shift 2
         bus_command="$(printf '%s' "$*" | tr '[:lower:]' '[:upper:]')"
         if [[ ! "$bus_command" =~ ^(PING|STATUS|VERSION|STOP|READ_ENCODER|RESET_ENCODER|MOTION_STATUS|ANGLE)[[:space:]]+[1-7]$ &&
+              ! "$bus_command" =~ ^VDD[[:space:]]+(MASTER|[1-7])$ &&
               ! "$bus_command" =~ ^BLINK[[:space:]]+[1-7][[:space:]]+([0-9]+)$ &&
               ! "$bus_command" =~ ^LED[[:space:]]+[1-7][[:space:]]+(ON|OFF)$ &&
               ! "$bus_command" =~ ^MODE[[:space:]]+(COMM|FLASH)$ &&
@@ -447,7 +528,7 @@ case "$action" in
               ! "$bus_command" =~ ^MOTOR[[:space:]]+[1-7][[:space:]]+OFF$ &&
               ! "$bus_command" =~ ^MOTOR[[:space:]]+[1-7][[:space:]]+(FORWARD|REVERSE)[[:space:]]+[1-9][0-9]*$ ]]; then
             echo "Invalid bus command: $bus_command" >&2
-            echo "Use PING|STATUS|VERSION|STOP|... <node>, MOVE <node> <FORWARD|REVERSE> <1..512>, BLINK <node> <50..60000>, VALVE <node> ON|OFF, or MOTOR <node> OFF|FORWARD|REVERSE [ms]." >&2
+            echo "Use VDD MASTER|<node>, PING|STATUS|VERSION|STOP|... <node>, MOVE <node> <FORWARD|REVERSE> <1..512>, BLINK <node> <50..60000>, VALVE <node> ON|OFF, or MOTOR <node> OFF|FORWARD|REVERSE [ms]." >&2
             exit 2
         fi
         service_action="bus"

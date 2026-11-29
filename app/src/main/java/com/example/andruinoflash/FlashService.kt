@@ -181,7 +181,7 @@ class FlashService : Service() {
     ) {
         if (!BUS_COMMAND_PATTERN.matches(command)) {
             throw IllegalArgumentException(
-                "Unsupported bus command. Use PING, STATUS, VERSION, STOP, MOVE, BLINK, LED, VALVE, MOTOR, MODE, or SELECT syntax."
+                "Unsupported bus command. Use PING, STATUS, VERSION, VDD, STOP, MOVE, BLINK, LED, VALVE, MOTOR, MODE, or SELECT syntax."
             )
         }
         val usbManager = getSystemService(USB_SERVICE) as UsbManager
@@ -421,6 +421,15 @@ class FlashService : Service() {
                 response.startsWith("OK SELECT NODE ${tokens[1]}; SYSTEM MODE ")
             "UPDI" -> tokens.size == 3 &&
                 response == "NODE ${tokens[2]} UPDI ${if (tokens[1] == "ENABLE") "ENABLED" else "DISABLED"}"
+            "VDD" -> {
+                if (tokens.size != 2) return false
+                if (tokens[1] == "MASTER") {
+                    MASTER_VDD_RESPONSE_PATTERN.matches(response)
+                } else {
+                    val nodeResponse = NODE_VDD_RESPONSE_PATTERN.matchEntire(response)
+                    nodeResponse?.groupValues?.get(1) == tokens[1]
+                }
+            }
             "PING", "STATUS", "VERSION", "STOP", "READ_ENCODER", "RESET_ENCODER",
             "MOTION_STATUS", "ANGLE", "MOVE", "BLINK", "LED", "VALVE", "MOTOR" -> {
                 val node = tokens.getOrNull(1)?.toIntOrNull() ?: return false
@@ -1065,6 +1074,8 @@ class FlashService : Service() {
         private const val MAX_SERIAL_COMMAND_LENGTH = 64
         private const val MAX_SERIAL_RESPONSE_LENGTH = 120
         private val DISCOVER_RESPONSE_PATTERN = Regex("OK NODES (NONE|[1-7](,[1-7])*)")
+        private val MASTER_VDD_RESPONSE_PATTERN = Regex("MASTER VDD [0-9]+ mV")
+        private val NODE_VDD_RESPONSE_PATTERN = Regex("NODE ([1-7]) VDD [0-9]+ mV")
         private val NODE_STATUS_RESPONSE_PATTERN = Regex(
             "NODE [1-7] STATUS (COMM|FLASH) V=(ON|OFF) " +
                 "M=(OFF|FORWARD|REVERSE) L=(ON|OFF) U=(ON|OFF)|" +
@@ -1074,6 +1085,7 @@ class FlashService : Service() {
         )
         private val BUS_COMMAND_PATTERN = Regex(
             "(?i)(PING|STATUS|VERSION|STOP|READ_ENCODER|RESET_ENCODER|MOTION_STATUS|ANGLE) [1-7]|" +
+                "VDD (MASTER|[1-7])|" +
                 "MOVE [1-7] (FORWARD|REVERSE) ([1-9]|[1-9][0-9]|[1-4][0-9]{2}|50[0-9]|51[0-2])|" +
                 "BLINK [1-7] [0-9]{2,5}|LED [1-7] (ON|OFF)|MODE (COMM|FLASH)|SELECT [1-7]|" +
                 "DISCOVER|UPDI (ENABLE|DISABLE) [1-7]|VALVE [1-7] (ON|OFF)|MOTOR [1-7] OFF|" +

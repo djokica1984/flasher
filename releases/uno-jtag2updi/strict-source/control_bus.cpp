@@ -153,6 +153,31 @@ void writeHostLine(const char *line) {
   JICE_io::flush();
 }
 
+bool readMasterSupplyMillivolts(uint16_t &millivolts) {
+  const uint8_t previousAdmux = ADMUX;
+  const uint8_t previousAdcsra = ADCSRA;
+
+  ADMUX = _BV(REFS0) | _BV(MUX3) | _BV(MUX2) | _BV(MUX1);
+  ADCSRA = _BV(ADEN) | _BV(ADPS2) | _BV(ADPS1) | _BV(ADPS0);
+  delay(2);
+
+  uint16_t reading = 0;
+  for (uint8_t sample = 0; sample < 2; ++sample) {
+    ADCSRA |= _BV(ADSC);
+    while (ADCSRA & _BV(ADSC)) {}
+    reading = ADC;
+  }
+
+  ADMUX = previousAdmux;
+  ADCSRA = previousAdcsra;
+
+  if (reading == 0) return false;
+  const uint32_t measured = 1125300UL / reading;
+  if (measured > 65535UL) return false;
+  millivolts = (uint16_t)measured;
+  return true;
+}
+
 bool parseNode(const char *text, uint8_t &node) {
   if (text == NULL || *text == '\0') return false;
   char *end = NULL;
@@ -289,6 +314,34 @@ void handleCommand(char *line) {
     }
     if (activeNodeMask == 0) strcpy(active, "OK NODES NONE");
     writeHostLine(active);
+    return;
+  }
+
+  if (strcmp(command, "VDD") == 0) {
+    char *target = strtok(NULL, " \t");
+    if (target != NULL && strcmp(target, "MASTER") == 0 &&
+        strtok(NULL, " \t") == NULL) {
+      uint16_t millivolts;
+      if (!readMasterSupplyMillivolts(millivolts)) {
+        writeHostLine("ERR MASTER VDD ADC");
+        return;
+      }
+      char response[RESPONSE_SIZE];
+      snprintf(response, sizeof(response), "MASTER VDD %u mV", millivolts);
+      writeHostLine(response);
+      return;
+    }
+
+    uint8_t node;
+    if (parseNode(target, node) && strtok(NULL, " \t") == NULL) {
+      char response[RESPONSE_SIZE];
+      if (!requestNode(node, "VDD", response, sizeof(response))) {
+        makeNodeError(node, response, sizeof(response));
+      }
+      writeHostLine(response);
+      return;
+    }
+    writeHostLine("ERR VDD USES MASTER OR NODE 1 THROUGH 7");
     return;
   }
 

@@ -3,6 +3,7 @@
 
 #include <Arduino.h>
 #include <EEPROM.h>
+#include <megaTinyCore.h>
 #include <avr/io.h>
 #include <stdlib.h>
 #include <string.h>
@@ -76,6 +77,19 @@ void sendResponse(const __FlashStringHelper *payload) {
   releaseBus();
 }
 
+void sendSupplyVoltage() {
+  const uint16_t millivolts = readSupplyVoltage();
+  delay(BUS_TURNAROUND_MS);
+  startTransmit();
+  Serial.print(F("NODE "));
+  Serial.print(NODE_ADDRESS);
+  Serial.print(F(" VDD "));
+  Serial.print(millivolts);
+  Serial.println(F(" mV"));
+  Serial.flush();
+  releaseBus();
+}
+
 bool parseBlinkInterval(const char *text, uint16_t &interval) {
   if (text == NULL || *text == '\0') return false;
   char *end = NULL;
@@ -125,6 +139,10 @@ void handleBusCommand(char *line) {
   }
   if (strcmp(command, "VERSION") == 0 && strtok(NULL, " \t") == NULL) {
     sendResponse(F("VERSION ANDRUINO-ATTINY1614-PB0-6"));
+    return;
+  }
+  if (strcmp(command, "VDD") == 0 && strtok(NULL, " \t") == NULL) {
+    sendSupplyVoltage();
     return;
   }
   if (strcmp(command, "UPDI") == 0) {

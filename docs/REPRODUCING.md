@@ -194,15 +194,20 @@ phone sketch tree but are not required for this guide.
 
 ### Shared JTAG2UPDI firmware
 
-There are two different strict-source master images; do not mix their HEX
+The strict-source tree now builds the VDD-enabled Nano/Uno master. The archived
+HEX remains the earlier baseline, without VDD telemetry. Do not mix their HEX
 files or hashes:
 
 - The archived baseline image is
   `releases/uno-jtag2updi/uno-jtag2updi-strict.hex`, SHA-256
-  `19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d`. Treat
-  this checked-in HEX as a hash reference when doing a source rebuild; the
-  source-built artifact is the flash input. The image does not forward the
-  bounded `MOVE` commands required by the L298N cycle.
+  `19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d`. This
+  image does not support VDD queries or forward the bounded `MOVE` commands
+  required by the L298N cycle.
+- The current VDD-enabled image is built from
+  `releases/uno-jtag2updi/strict-source/`; SHA-256
+  `3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744`. It
+  adds `VDD MASTER` and `VDD <node>` queries while retaining the baseline
+  master's command set.
 - The task-specific Uno image is built from
   `$ROOT/uno/uno-jtag2updi-strict` with `build-strict-master.sh`. Its SHA-256
   is `da81995aad8792513af0e7d5a3aa28956d7c2c1abb465b91e2f9521ce31f96cd`;
@@ -211,11 +216,11 @@ files or hashes:
 - Do not substitute the ordinary Arduino CLI build from
   `$ROOT/uno/jtag2updi`; it is not either verified image.
 
-The exact source that produced the strict HEX is saved in
-`releases/uno-jtag2updi/strict-source/` (recovered from Git commit
-`7f03242c41dd08c5216a8ef515b590b8dcf54cbe`). To reproduce it on Windows with
-Arduino AVR Boards `1.8.8` and AVR-GCC `7.3.0-atmel3.6.1-arduino7`, run from
-the repository root in PowerShell:
+The strict-source tree originated from the source recovered from Git commit
+`7f03242c41dd08c5216a8ef515b590b8dcf54cbe` and now includes VDD telemetry.
+To reproduce the current image on Windows with Arduino AVR Boards `1.8.8` and
+AVR-GCC `7.3.0-atmel3.6.1-arduino7`, run from the repository root in
+PowerShell:
 
 ```powershell
 $output = Join-Path $env:TEMP ("strict-source-" + [guid]::NewGuid().ToString("N"))
@@ -226,16 +231,18 @@ $output = Join-Path $env:TEMP ("strict-source-" + [guid]::NewGuid().ToString("N"
 Get-FileHash (Join-Path $output "jtag2updi-fixed.hex") -Algorithm SHA256
 ```
 
-The expected SHA-256 is
+The current expected SHA-256 is
+`3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744`.
+The archived baseline HEX retains its earlier SHA-256,
 `19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d`.
 The Termux Arduino CLI build does not reproduce this image; do not substitute
 it when rebuilding the strict master firmware. The upstream snapshot's
 `jtag2updi.ino` was empty; it now contains a small entry wrapper that includes
 the existing `jtag2updi.cpp`. `-UseSketchEntry` makes the custom builder compile
 that wrapper in place of `jtag2updi.cpp`, while compiling the remaining C++
-files and Arduino core as before. This produces the same HEX hash as the
-original direct-C++ build. The generic `flash-sketch` Arduino CLI path is not a
-replacement for this custom build.
+files and Arduino core as before. The added VDD command intentionally changes
+the generated HEX from the archived baseline. The generic `flash-sketch`
+Arduino CLI path is not a replacement for this custom build.
 
 For every source-based flash, use the HEX produced by that build. AVRDUDE
 accepts a HEX for programming, so the subsequent `flash-platform` command is
@@ -250,7 +257,7 @@ scp -P 8022 (Join-Path $output "jtag2updi-fixed.hex") $remoteHex
 
 ```sh
 MASTER_HEX=/storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-source-build.hex
-echo "19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d  $MASTER_HEX" | sha256sum -c -
+echo "3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744  $MASTER_HEX" | sha256sum -c -
 ```
 
 ### Compile and flash the strict `.ino` through Andruino Flash
@@ -281,7 +288,7 @@ bash "$AF" flash-sketch --strict-master --platform nano \
 ```
 
 The command builds `jtag2updi.ino.hex` beside the source, requires SHA-256
-`19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d`, and
+`3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744`, and
 flashes that exact file. This Nano bootloader upload preserves the bootloader.
 For Uno-as-ISP programming instead, add
 `--programmer arduinoisp --isp-baud 19200 --yes` and set `--usb-device` to the
@@ -466,10 +473,9 @@ bash "$AF" signature --programmer arduinoisp --isp-baud 19200 \
 Proceed only when the response is `ISP_SIGNATURE 1E950F`. This query reads the
 Nano's signature through the Uno and does not erase or write it.
 
-Build the master from the archived strict source on Windows. Do not use a
-generic Arduino CLI Nano build as a replacement; use the custom builder's
-`-UseSketchEntry` mode to compile the reconstructed `.ino` wrapper and
-reproduce the known-good image:
+Build the current VDD-enabled master source on Windows. Do not use a generic
+Arduino CLI Nano build as a replacement; use the custom builder's
+`-UseSketchEntry` mode to compile the reconstructed `.ino` wrapper:
 
 ```powershell
 $out = Join-Path $env:TEMP ("strict-master-" + [guid]::NewGuid().ToString("N"))
@@ -482,7 +488,7 @@ Get-FileHash $masterHex -Algorithm SHA256
 ```
 
 The required SHA-256 is
-`19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d`. Copy
+`3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744`. Copy
 that exact HEX to Android shared storage, then verify it there before writing:
 
 ```powershell
@@ -493,7 +499,7 @@ scp -P 8022 $masterHex $remoteHex
 
 ```sh
 MASTER_HEX=/storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-source-build.hex
-echo "19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d  $MASTER_HEX" | sha256sum -c -
+echo "3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744  $MASTER_HEX" | sha256sum -c -
 bash "$AF" flash-platform --programmer arduinoisp \
   --isp-baud 19200 --yes --usb-device "$UNO_USB" nano "$MASTER_HEX"
 ```
@@ -615,7 +621,7 @@ andruino-flash flash-sketch --platform nano --usb-device "$NANO_USB" \
 
 # Rebuild the strict source as described above, then copy that generated HEX here.
 MASTER_HEX=/storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-source-build.hex
-echo "19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d  $MASTER_HEX" | sha256sum -c -
+echo "3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744  $MASTER_HEX" | sha256sum -c -
 andruino-flash flash-platform --usb-device "$NANO_USB" nano "$MASTER_HEX"
 andruino-flash flash-sketch --platform attiny1614 --node 1 --usb-device "$NANO_USB" \
   "$ROOT/attiny1614/Blink3000/Blink3000.ino"
@@ -670,12 +676,12 @@ selected board immediately.
 ## 8. Uno/Nano control bus for seven ATtiny1614 nodes
 
 The verified bus firmware supports either the **Uno or classic Nano
-JTAG2UPDI master** and up to seven ATtiny1614 nodes. The full test passed on
-both boards when the strict master was built from its tracked source and
-uploaded to the Nano with the old-bootloader profile. The generated HEX matched
-the archived known-good image; use the source build, not the checked-in HEX, as
-the from-scratch flash input. A separate Nano-profile rebuild of a different
-source tree did not communicate; see the [verified baseline](VERIFIED_BASELINE.md).
+JTAG2UPDI master** and up to seven ATtiny1614 nodes. The recorded full test
+passed on both boards with the archived baseline master. The current
+VDD-enabled strict-source build has since been hardware-tested with one
+ATtiny1614 node; this was not a rerun of the full seven-node test. A separate
+Nano-profile rebuild of a different source tree did not communicate; see the
+[verified baseline](VERIFIED_BASELINE.md).
 Connect master D5 to each node's PB3/RX signal through its own
 1 kOhm series resistor; connect each node's PB2/TX signal to the same bus
 through its own 1 kOhm series resistor. Use the pinout for your exact ATtiny
@@ -706,12 +712,13 @@ requests to the master's USB serial adapter at 19200 baud. Because JTAG2UPDI
 provides its own `main()` instead of Arduino's normal core startup, the master
 initializes the Arduino millisecond timer and enables interrupts only while
 processing a bus command. This supports SoftwareSerial reception without
-leaving periodic interrupts enabled during UPDI programming. Install the archived baseline strict-source Uno programmer and all seven
-nodes:
+leaving periodic interrupts enabled during UPDI programming. Install the
+current VDD-enabled strict-source master built as described above, plus all
+seven updated node sketches:
 
 ```sh
-MASTER_HEX=/storage/emulated/0/Download/uno-jtag2updi-strict.hex
-echo "19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d  $MASTER_HEX" | sha256sum -c -
+MASTER_HEX=/storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-source-build.hex
+echo "3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744  $MASTER_HEX" | sha256sum -c -
 andruino-flash flash-platform --usb-device "$UNO_USB" uno "$MASTER_HEX"
 andruino-flash flash-sketch --platform attiny1614 --usb-device "$UNO_USB" \
   "$ROOT/attiny1614/BlinkNode1/BlinkNode1.ino"
@@ -743,7 +750,36 @@ andruino-flash bus --usb-device "$MASTER_USB" SELECT 1
 andruino-flash bus --usb-device "$MASTER_USB" SELECT 3
 andruino-flash bus --usb-device "$MASTER_USB" MODE COMM
 andruino-flash bus --usb-device "$MASTER_USB" MODE FLASH
+
+# Read the master and every discovered node's estimated supply voltage.
+andruino-flash voltages --usb-device "$MASTER_USB"
+# Or read one device directly.
+andruino-flash bus --usb-device "$MASTER_USB" VDD MASTER
+andruino-flash bus --usb-device "$MASTER_USB" VDD 1
 ```
+
+`VDD` reports estimated millivolts at the MCU's VDD pin: the Nano uses its
+nominal 1.1 V bandgap, while ATtiny1614 uses megaTinyCore's internal-reference
+measurement. Internal-reference and ADC tolerances vary by device, so compare
+against a multimeter if absolute accuracy matters. These readings do not
+measure voltage upstream of a board regulator. Reflash the current strict
+master source and the shared `AndruinoBusNode` sketches before using the
+queries; the archived baseline HEX does not implement them.
+
+### VDD telemetry hardware check
+
+On 2026-11-29, the VDD-enabled strict-source master was flashed to the Nano
+from source, and AVRDUDE verified 15,606 flash bytes. The updated
+`BlinkNode1.ino` was compiled with the shared VDD-enabled library and flashed
+through the master's direct D6-to-UPDI connection; AVRDUDE verified 6,330
+flash bytes. In the single-node setup, `voltages` discovered Node 1 and
+reported `MASTER VDD 5068 mV` and `NODE 1 VDD 5081 mV`.
+
+Repeated Node 1 estimates later ranged from 4692 to 5031 mV. Since these are
+uncalibrated internal-reference estimates, that spread does not establish that
+the physical supply varied by the same amount. Confirm the voltage at the
+ATtiny's VDD and GND pins with a multimeter if the actual rail stability or
+absolute value matters.
 
 `MODE FLASH` sets the master and all installed nodes to system-wide FLASH mode;
 `MODE COMM` sets them back to communication mode. These mode commands

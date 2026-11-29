@@ -119,10 +119,10 @@ andruino-flash flash-sketch --platform uno --usb-device "$UNO_USB" \
 andruino-flash flash-sketch --platform nano --usb-device "$NANO_USB" \
   "$ROOT/nano/Blink1000/Blink1000.ino"
 
-# Build the strict source on Windows with tools/build-uno-firmware.ps1,
-# transfer that generated HEX to this path, then use it for the Uno/Nano.
+# Build the current VDD-enabled strict source on Windows with
+# tools/build-uno-firmware.ps1, transfer that generated HEX here, then flash it.
 MASTER_HEX=/storage/emulated/0/Download/uno-jtag2updi-strict-source-build.hex
-echo "19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d  $MASTER_HEX" | sha256sum -c -
+echo "3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744  $MASTER_HEX" | sha256sum -c -
 # Uno master and its ATtiny.
 andruino-flash flash-platform --usb-device "$UNO_USB" uno "$MASTER_HEX"
 andruino-flash flash-sketch --platform attiny1614 --node 1 --usb-device "$UNO_USB" \
@@ -223,6 +223,10 @@ the known-good HEX and results are in the
 [verified baseline](docs/VERIFIED_BASELINE.md). The Android app uses the USB
 path and AVRDUDE arguments supplied by the CLI and does not need to know which
 master board is connected.
+The recorded seven-node comprehensive test used the archived baseline image.
+The VDD-enabled strict master and updated Node 1 have since been hardware-tested
+together in a single-node setup; this does not replace a full seven-node rerun.
+See the [VDD telemetry hardware check](docs/REPRODUCING.md#vdd-telemetry-hardware-check).
 
 ```sh
 andruino-flash bus --usb-device "$UNO_USB" PING 1
@@ -231,7 +235,13 @@ andruino-flash bus --usb-device "$UNO_USB" BLINK 2 200
 andruino-flash bus --usb-device "$UNO_USB" PING 3
 andruino-flash bus --usb-device "$UNO_USB" SELECT 1
 andruino-flash bus --usb-device "$UNO_USB" MODE COMM
+andruino-flash voltages --usb-device "$UNO_USB"
 ```
+
+The `voltages` command reports estimated millivolts for the master and every
+discovered slave. It requires the VDD-enabled strict master and updated
+ATtiny1614 node sketches; the readings use nominal internal references and are
+not a substitute for a calibrated meter.
 
 `MODE FLASH` and `MODE COMM` set the system-wide state on the master and every
 configured node. `SELECT 1` through `SELECT 7` sends the target ID to every configured node; each node records
