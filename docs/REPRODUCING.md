@@ -949,10 +949,129 @@ legacy/unverified labels.
 The current Node 1 hardware uses a DRV8871 motor driver and a separate valve
 MOSFET, not the L298N setup described below. Keep Node 1 as the only connected
 slave, with the Nano's D5 bus and D6-to-UPDI wiring as documented in
-[`ATTINY1614_NODE1_WIRING.md`](ATTINY1614_NODE1_WIRING.md). The Nano is flashed
+[`ATTINY1614_NODE1_WIRING.md`](ATTINY1614_NODE1_WIRING.md). The Uno/Nano master is flashed
 with the strict-source JTAG2UPDI master whose SHA-256 is
 `3bddff4fe753bf92e351282fb8fe86eb13e6ecbdaec13fb0812f5fa9506f8a86`;
 Node 1 must report `ATTINY1614-DRV8871-AS5600-1`.
+
+#### From a clean checkout: build, flash, and test
+
+The commands below assume Windows PowerShell, Termux, the updated Andruino
+Flash app, one connected ATtiny1614 node, and the direct UPDI wiring documented
+in [`ATTINY1614_NODE1_WIRING.md`](ATTINY1614_NODE1_WIRING.md). If the checkout
+already exists, update it with `git pull --ff-only` instead of cloning again.
+
+On the PC, clone the repo, build/install the app, and copy the strict master
+source, Node 1 sketch, CLI, and test runners to shared Downloads:
+
+```powershell
+git clone https://github.com/djokica1984/flasher.git
+Set-Location .\flasher
+.\gradlew.bat :app:assembleDebug
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+adb shell "mkdir -p /sdcard/Download/andruino/uno /sdcard/Download/andruino/attiny1614"
+adb push .\releases\uno-jtag2updi\strict-source /sdcard/Download/andruino/uno/
+adb push .\andruino\attiny1614\DRV8871AS5600Node1 /sdcard/Download/andruino/attiny1614/
+adb push .\tools\andruino-flash /sdcard/Download/
+adb push .\nine_point_l298_node1.sh /sdcard/Download/
+adb push .\nine_point_drv8871_node1.sh /sdcard/Download/
+```
+
+Open Andruino Flash on Android and grant file access and USB permission. In
+Termux, prepare storage and the pinned Arduino build environment:
+
+```sh
+pkg update
+pkg upgrade
+pkg install proot-distro git coreutils findutils gawk
+termux-setup-storage
+mkdir -p ~/bin ~/drv8871-test/bin
+
+proot-distro install ubuntu
+proot-distro login ubuntu -- bash -lc \
+  'apt update && apt install -y ca-certificates curl'
+proot-distro login ubuntu -- bash -lc \
+  'curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR=/usr/local/bin sh -s 1.2.2'
+proot-distro login ubuntu -- bash -lc '
+  arduino-cli config init
+  arduino-cli config add board_manager.additional_urls https://drazzy.com/package_drazzy.com_index.json
+  arduino-cli core update-index
+  arduino-cli core install arduino:avr@1.8.8
+  arduino-cli core install megaTinyCore:megaavr@2.6.11
+'
+
+cp ~/storage/downloads/andruino-flash ~/bin/andruino-flash
+cp ~/bin/andruino-flash ~/drv8871-test/bin/andruino-flash
+cp ~/storage/downloads/nine_point_l298_node1.sh ~/drv8871-test/
+cp ~/storage/downloads/nine_point_drv8871_node1.sh ~/drv8871-test/
+chmod 700 ~/bin/andruino-flash ~/drv8871-test/bin/andruino-flash
+chmod 700 ~/drv8871-test/nine_point_l298_node1.sh \
+  ~/drv8871-test/nine_point_drv8871_node1.sh
+```
+
+Set the master platform to `uno` for an Uno or `nano` for a classic Nano. The
+same strict-source tree builds the combined JTAG2UPDI flasher and communication
+master; `--strict-master` builds that source and checks its expected hash before
+flashing. Do not use the ordinary Arduino CLI build or the unrelated
+paint-JTAG2UPDI sketch:
+
+```sh
+AF="$HOME/bin/andruino-flash"
+ROOT=/storage/emulated/0/Download/andruino
+STRICT_SOURCE="$ROOT/uno/strict-source"
+MASTER_PLATFORM=uno
+bash "$AF" devices
+MASTER_USB=/dev/bus/usb/001/REPLACE_WITH_CURRENT_PATH
+bash "$AF" flash-sketch --strict-master --platform "$MASTER_PLATFORM" \
+  --usb-device "$MASTER_USB" "$STRICT_SOURCE/jtag2updi.ino"
+```
+
+The current strict master image hash is
+`3bddff4fe753bf92e351282fb8fe86eb13e6ecbdaec13fb0812f5fa9506f8a86`.
+Replace `MASTER_PLATFORM=uno` with `nano` if appropriate for the connected
+board.
+
+For a **blank** Node 1, keep only that node physically connected to the bus
+and wire master D6 directly to its PA0/UPDI pin. Build the matching sketch and
+flash the generated HEX without `--node`; the blank node cannot respond to bus
+selection, so programming uses the direct-UPDI fallback:
+
+```sh
+NODE_SKETCH="$ROOT/attiny1614/DRV8871AS5600Node1/DRV8871AS5600Node1.ino"
+bash "$AF" build --platform attiny1614 "$NODE_SKETCH"
+NODE_HEX="${NODE_SKETCH}.hex"
+test -f "$NODE_HEX"
+bash "$AF" flash-platform --usb-device "$MASTER_USB" attiny1614 "$NODE_HEX"
+```
+
+Continue only when AVRDUDE reports flash read-back verification (8,179 bytes
+for the verified build). Then run the addressed preflight:
+
+```sh
+bash "$AF" bus --usb-device "$MASTER_USB" PING 1
+bash "$AF" bus --usb-device "$MASTER_USB" VERSION 1
+bash "$AF" bus --usb-device "$MASTER_USB" VDD 1
+bash "$AF" bus --usb-device "$MASTER_USB" STATUS 1
+```
+
+Confirm version `ATTINY1614-DRV8871-AS5600-1`, plausible VDD, motor and valve
+OFF, and motion IDLE. The nine-point runner uses addressed Node 1 commands and
+does not require `DISCOVER`, `MODE COMM`, or `MODE FLASH`. To persist a selected
+node for later bus-assisted flashing, `DISCOVER` must first report only Node 1,
+then run `SELECT 1`; global discovery/mode responses have been intermittent,
+so stop if either step does not verify its result.
+
+The actuator test is not a dry run: it moves the motor and pulses the valve 17
+times. Verify current limits, free travel, valve driver ratings, and a
+reachable physical cutoff before starting:
+
+```sh
+bash ~/drv8871-test/nine_point_drv8871_node1.sh --no-flash "$MASTER_USB"
+```
+
+The runner homes, visits all nine stations in both directions, checks final
+absolute home within 8 counts, and exits with outputs OFF. Keep the 24 V supply
+in the intended safe state; the script does not power-cycle it.
 
 The staged Termux runner is `~/drv8871-test/nine_point_drv8871_node1.sh`; its
 matching CLI is in `~/drv8871-test/bin/`. The runner checks Node 1 directly
