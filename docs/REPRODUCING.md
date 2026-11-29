@@ -203,11 +203,22 @@ files or hashes:
   `19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d`. This
   image does not support VDD queries or forward the bounded `MOVE` commands
   required by the L298N cycle.
-- The current VDD-enabled image is built from
+- The previous VDD-only image was built from
   `releases/uno-jtag2updi/strict-source/`; SHA-256
   `3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744`. It
-  adds `VDD MASTER` and `VDD <node>` queries while retaining the baseline
-  master's command set.
+  adds `VDD MASTER` and `VDD <node>` queries.
+- The previous response-matching VDD/MOVE image SHA-256 is
+  `be483da1637665e04e9f4c629ec77b2f0414f53f0db446626502424a07fd115a`. It
+  validates MOVE acknowledgements by token and uses a 128-byte node-response
+  buffer. It was flashed to the Nano and 17,030 bytes were read-back verified.
+  The current source retains those fixes, increases the existing MOVE bound to
+  2048 counts, and raises the bounded-move timeout to 60 seconds. Its image
+  SHA-256 is
+  `3bddff4fe753bf92e351282fb8fe86eb13e6ecbdaec13fb0812f5fa9506f8a86`. Its
+  active-node set follows the persisted selected node, so single-node mode
+  and selection commands do not wait on absent slave addresses.
+  This extends the existing MOVE command only; it adds no bus command or
+  communication path.
 - The task-specific Uno image is built from
   `$ROOT/uno/uno-jtag2updi-strict` with `build-strict-master.sh`. Its SHA-256
   is `da81995aad8792513af0e7d5a3aa28956d7c2c1abb465b91e2f9521ce31f96cd`;
@@ -232,7 +243,7 @@ Get-FileHash (Join-Path $output "jtag2updi-fixed.hex") -Algorithm SHA256
 ```
 
 The current expected SHA-256 is
-`3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744`.
+`3bddff4fe753bf92e351282fb8fe86eb13e6ecbdaec13fb0812f5fa9506f8a86`.
 The archived baseline HEX retains its earlier SHA-256,
 `19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d`.
 The Termux Arduino CLI build does not reproduce this image; do not substitute
@@ -257,7 +268,7 @@ scp -P 8022 (Join-Path $output "jtag2updi-fixed.hex") $remoteHex
 
 ```sh
 MASTER_HEX=/storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-source-build.hex
-echo "3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744  $MASTER_HEX" | sha256sum -c -
+echo "3bddff4fe753bf92e351282fb8fe86eb13e6ecbdaec13fb0812f5fa9506f8a86  $MASTER_HEX" | sha256sum -c -
 ```
 
 ### Compile and flash the strict `.ino` through Andruino Flash
@@ -288,7 +299,7 @@ bash "$AF" flash-sketch --strict-master --platform nano \
 ```
 
 The command builds `jtag2updi.ino.hex` beside the source, requires SHA-256
-`3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744`, and
+`3bddff4fe753bf92e351282fb8fe86eb13e6ecbdaec13fb0812f5fa9506f8a86`, and
 flashes that exact file. This Nano bootloader upload preserves the bootloader.
 For Uno-as-ISP programming instead, add
 `--programmer arduinoisp --isp-baud 19200 --yes` and set `--usb-device` to the
@@ -619,9 +630,9 @@ andruino-flash flash-sketch --platform attiny1614 --node 1 --usb-device "$UNO_US
 andruino-flash flash-sketch --platform nano --usb-device "$NANO_USB" \
   "$ROOT/nano/Blink3000/Blink3000.ino"
 
-# Rebuild the strict source as described above, then copy that generated HEX here.
+# Rebuild the current VDD/MOVE strict source as described above, then copy that HEX here.
 MASTER_HEX=/storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-source-build.hex
-echo "3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744  $MASTER_HEX" | sha256sum -c -
+echo "3bddff4fe753bf92e351282fb8fe86eb13e6ecbdaec13fb0812f5fa9506f8a86  $MASTER_HEX" | sha256sum -c -
 andruino-flash flash-platform --usb-device "$NANO_USB" nano "$MASTER_HEX"
 andruino-flash flash-sketch --platform attiny1614 --node 1 --usb-device "$NANO_USB" \
   "$ROOT/attiny1614/Blink3000/Blink3000.ino"
@@ -677,9 +688,14 @@ selected board immediately.
 
 The verified bus firmware supports either the **Uno or classic Nano
 JTAG2UPDI master** and up to seven ATtiny1614 nodes. The recorded full test
-passed on both boards with the archived baseline master. The current
-VDD-enabled strict-source build has since been hardware-tested with one
-ATtiny1614 node; this was not a rerun of the full seven-node test. A separate
+passed on both boards with the archived baseline master. The previous
+VDD/MOVE strict-source image was hardware-tested with one ATtiny1614 node;
+this was not a rerun of the full seven-node test. An earlier angle read
+returned 1007, and the latest safe angle query also returns 1007. The latest
+response-matching master update is flashed and read-back verified, and the
+updated Android bridge is installed. However, `DISCOVER` times out with a
+partial `,1` response and `MODE COMM` returns `ERR MODE USE COMM OR FLASH`.
+No actuator cycle has been completed. A separate
 Nano-profile rebuild of a different source tree did not communicate; see the
 [verified baseline](VERIFIED_BASELINE.md).
 Connect master D5 to each node's PB3/RX signal through its own
@@ -718,7 +734,7 @@ seven updated node sketches:
 
 ```sh
 MASTER_HEX=/storage/emulated/0/Download/andruino/uno/ArduinoISP/strict-master-source-build.hex
-echo "3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744  $MASTER_HEX" | sha256sum -c -
+echo "3bddff4fe753bf92e351282fb8fe86eb13e6ecbdaec13fb0812f5fa9506f8a86  $MASTER_HEX" | sha256sum -c -
 andruino-flash flash-platform --usb-device "$UNO_USB" uno "$MASTER_HEX"
 andruino-flash flash-sketch --platform attiny1614 --usb-device "$UNO_USB" \
   "$ROOT/attiny1614/BlinkNode1/BlinkNode1.ino"
@@ -928,7 +944,63 @@ not electrical isolation. See
 [`FRESH_UPDI_CONTROL_BUS.md`](FRESH_UPDI_CONTROL_BUS.md) for their explicit
 legacy/unverified labels.
 
-### Single-node L298N/AS5600 nine-point actuator test
+### Current single-node DRV8871/AS5600 nine-point actuator test
+
+The current Node 1 hardware uses a DRV8871 motor driver and a separate valve
+MOSFET, not the L298N setup described below. Keep Node 1 as the only connected
+slave, with the Nano's D5 bus and D6-to-UPDI wiring as documented in
+[`ATTINY1614_NODE1_WIRING.md`](ATTINY1614_NODE1_WIRING.md). The Nano is flashed
+with the strict-source JTAG2UPDI master whose SHA-256 is
+`3bddff4fe753bf92e351282fb8fe86eb13e6ecbdaec13fb0812f5fa9506f8a86`;
+Node 1 must report `ATTINY1614-DRV8871-AS5600-1`.
+
+The staged Termux runner is `~/drv8871-test/nine_point_drv8871_node1.sh`; its
+matching CLI is in `~/drv8871-test/bin/`. The runner checks Node 1 directly
+with `PING` rather than using the unreliable global `DISCOVER` and `MODE COMM`
+commands. This is valid only for the stated single-node wiring. After checking
+the current Nano adapter path and completing the physical safety checks in the
+wiring guide, run:
+
+```sh
+andruino-flash devices
+NANO_USB=/dev/bus/usb/001/REPLACE_WITH_NANO_PATH
+bash ~/drv8871-test/nine_point_drv8871_node1.sh --no-flash "$NANO_USB"
+```
+
+`--no-flash` skips reprogramming the already-verified node; it does not skip
+the actuator cycle. The test homes to absolute AS5600 angle 0 in one encoder-
+controlled move of up to 2048 counts, visits nine stations, pulses the valve
+at each forward and reverse stop, returns through point 0, and verifies final
+absolute home within 8 counts. The node samples the
+encoder locally every 5 ms during each MOVE; the existing command and
+communication protocol is unchanged. Keep both actuator supplies off until
+ready to run, verify the motor stall current/current limit and valve MOSFET
+ratings, ensure free travel, and keep the supply cutoff reachable. The master
+compares MOVE response tokens directly and uses a 128-byte buffer so long
+STATUS lines are not discarded. Node 1 confirms encoder direction using
+consecutive samples before setting the move target.
+
+The 2026-11-29 run flashed Node 1 through the master's persisted FLASH/selection
+state; AVRDUDE verified all 8,179 flash bytes. The separate `--node 1`
+mode-switch request may time out on a stale serial response. Verify the
+persisted selection with `SELECT 1`; when it reports Node 1 selected in FLASH
+mode, `flash-platform` without `--node` uses that state for programming. The
+Android bridge's RESTORE reader now waits for an `OK MODE ...` line rather than
+accepting the first unrelated response.
+
+After confirming Node 1 reported `ATTINY1614-DRV8871-AS5600-1`, the nine-point
+test ran with `--no-flash` and the 24 V supply left on. Preflight VDD was
+4,902 mV. It homed within 7 counts, visited all nine stations in both
+directions, pulsed the valve 17 times at 100 ms, and reported
+`CYCLE_COMPLETE`. The return sweep ended 14 counts from absolute zero, so a
+requested 14-count final correction brought the shaft to raw angle 4090
+(6-count error). The runner now performs this final absolute-home check and
+correction automatically. Final STATUS was motor OFF, valve OFF, motion IDLE.
+The response-matching
+master hash is
+`3bddff4fe753bf92e351282fb8fe86eb13e6ecbdaec13fb0812f5fa9506f8a86`.
+
+### Legacy single-node L298N/AS5600 nine-point actuator test
 
 This is the physical motor/valve test. It requires the task-specific MOVE-
 enabled Uno master (`da81995...`) and node firmware

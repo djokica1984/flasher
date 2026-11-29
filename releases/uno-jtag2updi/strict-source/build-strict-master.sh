@@ -3,7 +3,7 @@ set -euo pipefail
 
 source_dir="${1:?Usage: build-strict-master.sh SOURCE_DIR OUTPUT_HEX}"
 output_hex="${2:?Usage: build-strict-master.sh SOURCE_DIR OUTPUT_HEX}"
-expected_sha256="3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744"
+expected_sha256="3bddff4fe753bf92e351282fb8fe86eb13e6ecbdaec13fb0812f5fa9506f8a86"
 
 for source in "$source_dir/jtag2updi.ino" "$source_dir/jtag2updi.cpp"; do
     if [[ ! -f "$source" ]]; then

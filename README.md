@@ -119,10 +119,10 @@ andruino-flash flash-sketch --platform uno --usb-device "$UNO_USB" \
 andruino-flash flash-sketch --platform nano --usb-device "$NANO_USB" \
   "$ROOT/nano/Blink1000/Blink1000.ino"
 
-# Build the current VDD-enabled strict source on Windows with
+# Build the current VDD/MOVE strict source on Windows with
 # tools/build-uno-firmware.ps1, transfer that generated HEX here, then flash it.
 MASTER_HEX=/storage/emulated/0/Download/uno-jtag2updi-strict-source-build.hex
-echo "3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744  $MASTER_HEX" | sha256sum -c -
+echo "3bddff4fe753bf92e351282fb8fe86eb13e6ecbdaec13fb0812f5fa9506f8a86  $MASTER_HEX" | sha256sum -c -
 # Uno master and its ATtiny.
 andruino-flash flash-platform --usb-device "$UNO_USB" uno "$MASTER_HEX"
 andruino-flash flash-sketch --platform attiny1614 --node 1 --usb-device "$UNO_USB" \
@@ -224,8 +224,19 @@ the known-good HEX and results are in the
 path and AVRDUDE arguments supplied by the CLI and does not need to know which
 master board is connected.
 The recorded seven-node comprehensive test used the archived baseline image.
-The VDD-enabled strict master and updated Node 1 have since been hardware-tested
-together in a single-node setup; this does not replace a full seven-node rerun.
+The prior VDD/MOVE strict master and updated Node 1 were hardware-tested together
+in a single-node setup. The response-matching master and Node 1 firmware were
+flashed and read-back verified, and the updated Android bridge is installed.
+Addressed `PING`, `VERSION`, VDD, `STATUS`, and `ANGLE` queries work; global
+discovery and mode-switch response handling remain unreliable. The single-node
+runner uses addressed preflight checks and assumes only Node 1 is connected.
+The strict master compares MOVE acknowledgement tokens directly and has a
+128-byte node-response buffer; Node 1 confirms encoder direction across
+consecutive samples. On 2026-11-29, the nine-point cycle completed with the
+24 V supply kept on: all nine stations were visited in both directions, the
+valve pulsed 17 times, and the shaft was corrected to within 6 counts of
+absolute zero. Final status was motor OFF, valve OFF, and motion IDLE. This
+does not replace a full seven-node rerun.
 See the [VDD telemetry hardware check](docs/REPRODUCING.md#vdd-telemetry-hardware-check).
 
 ```sh

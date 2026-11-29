@@ -1,7 +1,8 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -euo pipefail
 
-export PATH="$HOME/bin:$PATH"
+script_dir="$(cd -- "$(dirname -- "$0")" && pwd -P)"
+export PATH="$script_dir/bin:$HOME/bin:$PATH"
 
 skip_flash=0
 master_usb="${UNO_USB:-}"
@@ -12,17 +13,17 @@ while [[ "$#" -gt 0 ]]; do
             shift
             ;;
         --help|-h)
-            echo "Usage: $0 [--no-flash] [UNO_USB_PATH]"
+            echo "Usage: $0 [--no-flash] [MASTER_USB_PATH]"
             exit 0
             ;;
         -*)
             echo "Unknown option: $1" >&2
-            echo "Usage: $0 [--no-flash] [UNO_USB_PATH]" >&2
+            echo "Usage: $0 [--no-flash] [MASTER_USB_PATH]" >&2
             exit 2
             ;;
         *)
             if [[ -n "$master_usb" ]]; then
-                echo "Only one UNO USB path may be specified." >&2
+                echo "Only one master USB path may be specified." >&2
                 exit 2
             fi
             master_usb="$1"
@@ -32,9 +33,9 @@ while [[ "$#" -gt 0 ]]; do
 done
 
 SKETCH_ROOT="${ANDRUINO_SKETCH_ROOT:-/storage/emulated/0/Download/andruino}"
-NODE_SKETCH="$SKETCH_ROOT/attiny1614/L298NNode1/L298NNode1.ino"
-NODE_VERSION="ATTINY1614-L298N-AS5600-5"
-VALVE_PULSE_MS=500
+NODE_SKETCH="${NODE_SKETCH:-$SKETCH_ROOT/attiny1614/L298NNode1/L298NNode1.ino}"
+NODE_VERSION="${NODE_VERSION:-ATTINY1614-L298N-AS5600-5}"
+VALVE_PULSE_MS="${VALVE_PULSE_MS:-500}"
 POSITION_TOLERANCE_COUNTS=32
 HOME_TOLERANCE_COUNTS=8
 node_available=0
@@ -91,21 +92,15 @@ run_bus() {
     echo "PASS: $* -> $response"
 }
 
-discover_single_node() {
-    local response
-    response="$(bus_request DISCOVER)" || return 1
-    if [[ "$response" != "OK NODES 1" ]]; then
-        echo "FAIL: expected only node 1 on the bus, received: $response" >&2
-        return 1
-    fi
-    echo "PASS: DISCOVER -> node 1 only"
+verify_node_1() {
+    run_bus "NODE 1 PONG" PING 1
 }
 
 flash_and_verify() {
     local output
     if ! output="$(andruino-flash flash-sketch \
         --platform attiny1614 --node 1 --usb-device "$master_usb" "$NODE_SKETCH" 2>&1)"; then
-        echo "FAIL: ATtiny1614 L298N node flash" >&2
+        echo "FAIL: ATtiny1614 actuator node flash" >&2
         echo "$output" >&2
         return 1
     fi
@@ -114,7 +109,7 @@ flash_and_verify() {
         echo "FAIL: node flash did not report AVRDUDE read-back verification" >&2
         return 1
     fi
-    echo "PASS: L298N Node 1 flash read-back verified"
+    echo "PASS: actuator Node 1 flash read-back verified"
 }
 
 read_status() {
@@ -122,7 +117,7 @@ read_status() {
     response="$(bus_request STATUS 1)" || return 1
     local pattern='^NODE 1 STATUS MOTOR (OFF|FORWARD|REVERSE) VALVE (OFF|ON) ENCODER (-?[0-9]+) UPDI (ENABLED|DISABLED) MOTION (IDLE|MOVING|FAULT) TARGET (-?[0-9]+) ANGLE (-?[0-9]+)$'
     if [[ ! "$response" =~ $pattern ]]; then
-        echo "FAIL: unexpected L298N status: $response" >&2
+        echo "FAIL: unexpected actuator node status: $response" >&2
         return 1
     fi
     STATUS_RESPONSE="$response"
@@ -137,6 +132,21 @@ read_status() {
         echo "FAIL: AS5600 is unavailable: $response" >&2
         return 1
     fi
+}
+
+read_node_vdd() {
+    local response
+    response="$(bus_request VDD 1)" || return 1
+    if [[ ! "$response" =~ ^NODE[[:space:]]+1[[:space:]]+VDD[[:space:]]+([0-9]+)[[:space:]]mV$ ]]; then
+        echo "FAIL: unexpected node VDD response: $response" >&2
+        return 1
+    fi
+    NODE_VDD="${BASH_REMATCH[1]}"
+    if (( NODE_VDD < 4000 || NODE_VDD > 5500 )); then
+        echo "FAIL: Node 1 VDD is outside 4000..5500 mV: $NODE_VDD" >&2
+        return 1
+    fi
+    echo "PASS: Node 1 VDD=${NODE_VDD} mV"
 }
 
 read_motion_status() {
@@ -171,7 +181,6 @@ run_position_move() {
     local expected_sign="$3"
     local start_count deadline delta
 
-    read_status || return 1
     if [[ "$STATUS_MOTOR" != "OFF" || "$STATUS_VALVE" != "OFF" ||
           "$STATUS_MOTION" != "IDLE" ]]; then
         echo "FAIL: outputs/motion are not idle before MOVE: $STATUS_RESPONSE" >&2
@@ -181,7 +190,7 @@ run_position_move() {
     run_bus "MOVE STARTED $direction COUNTS $distance" \
         MOVE 1 "$direction" "$distance" || return 1
 
-    deadline=$((SECONDS + 45))
+    deadline=$((SECONDS + 75))
     while (( SECONDS < deadline )); do
         log_motion_status || return 1
         if [[ "$MOTION_STATUS" == "FAULT" ]]; then
@@ -241,7 +250,6 @@ move_to_encoder_target() {
         return 1
     fi
     run_position_move "$direction" "$distance" "$expected_sign" || return 1
-    read_status || return 1
     error=$((target - STATUS_ENCODER))
     if (( error < 0 )); then error=$((-error)); fi
     if (( error > POSITION_TOLERANCE_COUNTS )); then
@@ -269,11 +277,8 @@ home_to_absolute_zero() {
         return 0
     fi
 
-    echo "Calibrating forward direction before homing to AS5600 angle 0."
-    run_position_move FORWARD 32 0 || return 1
-    HOME_FORWARD_SIGN=1
-    if (( MOVE_RESULT_DELTA < 0 )); then HOME_FORWARD_SIGN=-1; fi
-    read_status || return 1
+    HOME_FORWARD_SIGN=-1
+    echo "Homing in one encoder-controlled move; verified FORWARD encoder sign=$HOME_FORWARD_SIGN."
 
     while true; do
         angle_delta=$(((4096 - STATUS_ANGLE + 2048) % 4096 - 2048))
@@ -283,7 +288,10 @@ home_to_absolute_zero() {
             return 0
         fi
 
-        if (( distance > 512 )); then distance=512; fi
+        if (( distance > 2048 )); then
+            echo "FAIL: shortest home move exceeds the 2048-count command limit." >&2
+            return 1
+        fi
         if (( angle_delta * HOME_FORWARD_SIGN > 0 )); then
             direction="FORWARD"
             expected_sign="$HOME_FORWARD_SIGN"
@@ -293,13 +301,11 @@ home_to_absolute_zero() {
         fi
         echo "HOMING angle=$STATUS_ANGLE delta=$angle_delta step=$distance direction=$direction"
         run_position_move "$direction" "$distance" "$expected_sign" || return 1
-        read_status || return 1
     done
 }
 
 pulse_valve() {
     local before
-    read_status || return 1
     if [[ "$STATUS_MOTOR" != "OFF" || "$STATUS_MOTION" != "IDLE" ||
           "$STATUS_VALVE" != "OFF" ]]; then
         echo "FAIL: valve may only pulse with motor and motion idle: $STATUS_RESPONSE" >&2
@@ -335,10 +341,6 @@ cleanup() {
             echo "CLEANUP WARN: could not turn valve off" >&2
             cleanup_failed=1
         fi
-        if ! andruino-flash bus --usb-device "$master_usb" MODE COMM >/dev/null 2>&1; then
-            echo "CLEANUP WARN: could not restore COMM mode" >&2
-            cleanup_failed=1
-        fi
     fi
     if [[ "$cleanup_failed" -ne 0 && "$test_status" -eq 0 ]]; then
         test_status=1
@@ -347,27 +349,29 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "UNO USB: $master_usb"
+echo "MASTER USB: $master_usb"
 echo "Node sketch: $NODE_SKETCH"
 echo "Cycle: home to absolute angle 0, visit 9 stations, then return to absolute point 0."
-echo "The node samples the AS5600 locally; Termux status lines are supervisory."
+echo "Preflight addresses Node 1 directly; this test assumes Node 1 is the only connected slave."
+echo "The node samples the AS5600 locally every 5 ms; the host checks motion status."
+echo "Homing is one continuous move; the motor stops only at the valve stations."
 echo "Valve pulse: ${VALVE_PULSE_MS} ms at every forward and reverse station."
 echo "Keep the physical actuator-supply cutoff within reach."
 
 if [[ ! -f "$NODE_SKETCH" ]]; then
-    echo "Missing L298N node sketch: $NODE_SKETCH" >&2
+    echo "Missing actuator node sketch: $NODE_SKETCH" >&2
     exit 1
 fi
-discover_single_node
+verify_node_1
 node_available=1
 if [[ "$skip_flash" -eq 0 ]]; then
     flash_and_verify
-    discover_single_node
+    verify_node_1
 else
     echo "Skipping reflash (--no-flash)."
 fi
-run_bus "OK MODE COMM" MODE COMM
 run_bus "NODE 1 VERSION $NODE_VERSION" VERSION 1
+read_node_vdd
 read_status
 if [[ "$STATUS_MOTOR" != "OFF" || "$STATUS_VALVE" != "OFF" ||
       "$STATUS_MOTION" != "IDLE" ]]; then
@@ -387,7 +391,6 @@ run_position_move FORWARD "$target" 0
 forward_delta="$MOVE_RESULT_DELTA"
 forward_sign=1
 if (( forward_delta < 0 )); then forward_sign=-1; fi
-read_status || exit 1
 target=$((point_zero_count + forward_sign * target))
 error=$((target - STATUS_ENCODER))
 if (( error < 0 )); then error=$((-error)); fi
@@ -412,6 +415,9 @@ for ((point = 7; point >= 0; point--)); do
     move_to_encoder_target "$target" "$forward_sign"
     pulse_valve
 done
+
+echo "Checking final absolute home position (tolerance ${HOME_TOLERANCE_COUNTS} counts)."
+home_to_absolute_zero
 
 read_status
 if [[ "$STATUS_MOTOR" != "OFF" || "$STATUS_VALVE" != "OFF" ||

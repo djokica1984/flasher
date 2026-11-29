@@ -226,19 +226,30 @@ class FlashService : Service() {
             // Reopening the USB port does not reset the already-running master.
             // Keep this settle short so supervised bus polling remains responsive.
             Thread.sleep(BUS_COMMAND_SETTLE_MS)
+            if (command.equals("MODE FLASH", ignoreCase = true)) {
+                discardPendingControlInput(port, quietMs = 500L, maxWaitMs = 3000L)
+            } else {
+                discardPendingControlInput(port)
+            }
 
             val payload = "@$command\n".toByteArray(Charsets.US_ASCII)
             port.write(payload, CONTROL_IO_TIMEOUT_MS)
-            val response = readControlResponse(port) { candidate ->
-                isExpectedBusResponse(command, candidate)
-            }
+            val response = readControlResponse(
+                port,
+                expectedResponse = { candidate -> isExpectedBusResponse(command, candidate) },
+                timeoutMs = if (command.equals("DISCOVER", ignoreCase = true)) {
+                    DISCOVER_RESPONSE_TIMEOUT_MS
+                } else {
+                    CONTROL_RESPONSE_TIMEOUT_MS
+                }
+            )
             reporter.info(
                 "USB=${device.deviceName} VID=${device.vendorId.toString(16)} " +
                     "PID=${device.productId.toString(16)}"
             )
             reporter.info("BUS_COMMAND $command")
             reporter.info("BUS_RESPONSE $response")
-            if (response.startsWith("ERR ")) {
+            if (response.startsWith("ERR ") || NODE_ERROR_RESPONSE_PATTERN.matches(response)) {
                 throw IOException(response)
             }
             reporter.info("RESULT success")
@@ -360,6 +371,7 @@ class FlashService : Service() {
             UsbSerialPort.PARITY_NONE
         )
         Thread.sleep(CONTROL_IDLE_SETTLE_MS)
+        discardPendingControlInput(port, quietMs = 500L, maxWaitMs = 3000L)
         port.write(
             "@UPDI ${if (enabled) "ENABLE" else "DISABLE"} $nodeAddress\n"
                 .toByteArray(Charsets.US_ASCII),
@@ -396,8 +408,15 @@ class FlashService : Service() {
             UsbSerialPort.PARITY_NONE
         )
         Thread.sleep(CONTROL_IDLE_SETTLE_MS)
+        discardPendingControlInput(port, quietMs = 500L, maxWaitMs = 3000L)
         port.write("@RESTORE\n".toByteArray(Charsets.US_ASCII), CONTROL_IO_TIMEOUT_MS)
-        val response = readControlResponse(port)
+        val response = readControlResponse(
+            port,
+            expectedResponse = { candidate ->
+                candidate.startsWith("OK MODE COMM;") ||
+                    candidate.startsWith("OK MODE FLASH;")
+            }
+        )
         reporter.info("BUS_RESTORE_RESPONSE $response")
         if (response.startsWith("ERR ")) {
             throw IOException("Master control-bus RESTORE failed: $response")
@@ -435,6 +454,7 @@ class FlashService : Service() {
                 val node = tokens.getOrNull(1)?.toIntOrNull() ?: return false
                 val payload = response.removePrefix("NODE $node ")
                 if (payload == response) return false
+                if (payload.startsWith("ERR ")) return true
                 when (tokens[0]) {
                     "PING" -> payload == "PONG"
                     "STATUS" -> NODE_STATUS_RESPONSE_PATTERN.matches(response)
@@ -447,7 +467,7 @@ class FlashService : Service() {
                     "MOVE" -> tokens.size == 4 &&
                         tokens[2] in setOf("FORWARD", "REVERSE") &&
                         tokens[3].toIntOrNull()?.let { counts ->
-                            counts in 1..512 &&
+                            counts in 1..2048 &&
                                 payload == "MOVE STARTED ${tokens[2]} COUNTS $counts"
                         } == true
                     "BLINK" -> tokens.getOrNull(2)?.toIntOrNull()?.let { payload == "BLINK $it" } == true
@@ -468,11 +488,12 @@ class FlashService : Service() {
 
     private fun readControlResponse(
         port: UsbSerialPort,
-        expectedResponse: ((String) -> Boolean)? = null
+        expectedResponse: ((String) -> Boolean)? = null,
+        timeoutMs: Long = CONTROL_RESPONSE_TIMEOUT_MS
     ): String {
         val response = ByteArrayOutputStream()
         val buffer = ByteArray(32)
-        val deadline = SystemClock.elapsedRealtime() + CONTROL_RESPONSE_TIMEOUT_MS
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
         var lastUnexpectedResponse: String? = null
         while (SystemClock.elapsedRealtime() < deadline) {
             val remaining = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(1)
@@ -481,8 +502,11 @@ class FlashService : Service() {
                 val character = buffer[index]
                 if (character == '\n'.code.toByte()) {
                     val line = response.toString(Charsets.US_ASCII.name()).trim()
+                        .trimStart('@')
+                        .trim()
                     if (line.isEmpty()) {
-                        throw IOException("Master returned an empty control-bus response")
+                        response.reset()
+                        continue
                     }
                     if (expectedResponse == null || line.startsWith("ERR ") || expectedResponse(line)) {
                         return line
@@ -511,6 +535,26 @@ class FlashService : Service() {
             "Timed out waiting for the master control-bus response. " +
                 "Confirm JTAG2UPDI with control-bus support is installed."
         )
+    }
+
+    private fun discardPendingControlInput(
+        port: UsbSerialPort,
+        quietMs: Long = BUS_INPUT_DRAIN_QUIET_MS,
+        maxWaitMs: Long = BUS_INPUT_DRAIN_MAX_MS
+    ) {
+        val buffer = ByteArray(32)
+        val deadline = SystemClock.elapsedRealtime() + maxWaitMs
+        var quietSince = SystemClock.elapsedRealtime()
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val remaining = deadline - SystemClock.elapsedRealtime()
+            val timeout = minOf(BUS_INPUT_DRAIN_READ_TIMEOUT_MS.toLong(), remaining).toInt()
+            val count = port.read(buffer, timeout)
+            if (count > 0) {
+                quietSince = SystemClock.elapsedRealtime()
+            } else if (SystemClock.elapsedRealtime() - quietSince >= quietMs) {
+                return
+            }
+        }
     }
 
     private fun runArduinoIsp(
@@ -1061,10 +1105,14 @@ class FlashService : Service() {
         private const val CONTROL_IDLE_SETTLE_MS = 2500L
         private const val CONTROL_IO_TIMEOUT_MS = 500
         private const val CONTROL_RESPONSE_TIMEOUT_MS = 20000L
+        private const val DISCOVER_RESPONSE_TIMEOUT_MS = 30000L
         private const val SERIAL_RESPONSE_TIMEOUT_MS = 5000L
         private const val SERIAL_READ_CHUNK_TIMEOUT_MS = 250
         private const val SERIAL_COMMAND_SETTLE_MS = 100L
         private const val BUS_COMMAND_SETTLE_MS = 250L
+        private const val BUS_INPUT_DRAIN_MAX_MS = 250L
+        private const val BUS_INPUT_DRAIN_QUIET_MS = 50L
+        private const val BUS_INPUT_DRAIN_READ_TIMEOUT_MS = 25
         private const val JTAG2UPDI_SETTLE_MS = 4000L
         private const val AVR_BOOTLOADER_SETTLE_MS = 100L
         private const val ISP_STARTUP_SETTLE_MS = 2500L
@@ -1076,6 +1124,7 @@ class FlashService : Service() {
         private val DISCOVER_RESPONSE_PATTERN = Regex("OK NODES (NONE|[1-7](,[1-7])*)")
         private val MASTER_VDD_RESPONSE_PATTERN = Regex("MASTER VDD [0-9]+ mV")
         private val NODE_VDD_RESPONSE_PATTERN = Regex("NODE ([1-7]) VDD [0-9]+ mV")
+        private val NODE_ERROR_RESPONSE_PATTERN = Regex("^NODE [1-7] ERR .+")
         private val NODE_STATUS_RESPONSE_PATTERN = Regex(
             "NODE [1-7] STATUS (COMM|FLASH) V=(ON|OFF) " +
                 "M=(OFF|FORWARD|REVERSE) L=(ON|OFF) U=(ON|OFF)|" +
@@ -1086,7 +1135,7 @@ class FlashService : Service() {
         private val BUS_COMMAND_PATTERN = Regex(
             "(?i)(PING|STATUS|VERSION|STOP|READ_ENCODER|RESET_ENCODER|MOTION_STATUS|ANGLE) [1-7]|" +
                 "VDD (MASTER|[1-7])|" +
-                "MOVE [1-7] (FORWARD|REVERSE) ([1-9]|[1-9][0-9]|[1-4][0-9]{2}|50[0-9]|51[0-2])|" +
+                "MOVE [1-7] (FORWARD|REVERSE) ([1-9]|[1-9][0-9]|[1-9][0-9]{2}|1[0-9]{3}|20[0-3][0-9]|204[0-8])|" +
                 "BLINK [1-7] [0-9]{2,5}|LED [1-7] (ON|OFF)|MODE (COMM|FLASH)|SELECT [1-7]|" +
                 "DISCOVER|UPDI (ENABLE|DISABLE) [1-7]|VALVE [1-7] (ON|OFF)|MOTOR [1-7] OFF|" +
                 "MOTOR [1-7] (FORWARD|REVERSE) ([1-9][0-9]{0,4})"

@@ -14,12 +14,14 @@ namespace {
 const uint8_t BUS_PIN = 5;
 const uint8_t FIRST_NODE = 1;
 const uint8_t LAST_NODE = 7;
-uint8_t activeNodeMask = (_BV(1) | _BV(2) | _BV(3) | _BV(4) | _BV(5) | _BV(6) | _BV(7));
+const uint8_t ALL_NODES_MASK =
+    (_BV(1) | _BV(2) | _BV(3) | _BV(4) | _BV(5) | _BV(6) | _BV(7));
+uint8_t activeNodeMask = ALL_NODES_MASK;
 const uint16_t BUS_BAUD = 2400;
 const uint16_t RESPONSE_TIMEOUT_MS = 700;
 const uint8_t REQUEST_ATTEMPTS = 3;
 const uint8_t RETRY_DELAY_MS = 20;
-const uint8_t RESPONSE_SIZE = 96;
+const uint8_t RESPONSE_SIZE = 128;
 const uint8_t EEPROM_MODE_ADDRESS = 0;
 const uint8_t EEPROM_SELECTED_ADDRESS = 1;
 const uint8_t EEPROM_MAGIC_ADDRESS = 2;
@@ -87,24 +89,67 @@ void sendBusCommand(uint8_t node, const char *command) {
 }
 
 bool responseMatchesCommand(uint8_t node, const char *command, const char *response) {
-  if (strncmp(command, "PING", 4) == 0) {
-    char expected[16];
-    snprintf(expected, sizeof(expected), "NODE %u PONG", node);
-    return strcmp(response, expected) == 0;
-  }
-  if (strncmp(command, "BLINK ", 6) == 0) {
-    char expected[24];
-    snprintf(expected, sizeof(expected), "NODE %u BLINK %s", node, command + 6);
-    return strcmp(response, expected) == 0;
-  }
-  if (strncmp(command, "LED ", 4) == 0) {
-    char expected[24];
-    snprintf(expected, sizeof(expected), "NODE %u LED %s", node, command + 4);
-    return strcmp(response, expected) == 0;
-  }
+  while (*response == '@') ++response;
   char prefix[12];
   snprintf(prefix, sizeof(prefix), "NODE %u ", node);
-  return strncmp(response, prefix, strlen(prefix)) == 0;
+  const size_t prefixLength = strlen(prefix);
+  if (strncmp(response, prefix, prefixLength) != 0) return false;
+  const char *payload = response + prefixLength;
+  if (strncmp(payload, "ERR ", 4) == 0) return true;
+  if (strcmp(command, "PING") == 0) return strcmp(payload, "PONG") == 0;
+  if (strcmp(command, "VDD") == 0) return strncmp(payload, "VDD ", 4) == 0;
+  if (strcmp(command, "STATUS") == 0) return strncmp(payload, "STATUS MOTOR ", 13) == 0;
+  if (strcmp(command, "VERSION") == 0) return strncmp(payload, "VERSION ", 8) == 0;
+  if (strcmp(command, "STOP") == 0) {
+    return strcmp(payload, "STOPPED VALVE OFF MOTOR OFF") == 0;
+  }
+  if (strcmp(command, "READ_ENCODER") == 0 ||
+      strcmp(command, "RESET_ENCODER") == 0) {
+    return strncmp(payload, "ENCODER ", 8) == 0;
+  }
+  if (strcmp(command, "ANGLE") == 0) return strncmp(payload, "ANGLE ", 6) == 0;
+  if (strcmp(command, "MOTION_STATUS") == 0) {
+    return strncmp(payload, "MOTION_STATUS ", 14) == 0;
+  }
+  if (strncmp(command, "MODE ", 5) == 0) return strcmp(payload, command) == 0;
+  if (strncmp(command, "SELECT ", 7) == 0) {
+    return strcmp(payload, "SELECTED") == 0 || strcmp(payload, "NOT SELECTED") == 0;
+  }
+  if (strcmp(command, "UPDI ENABLE") == 0) {
+    return strcmp(payload, "UPDI ENABLED") == 0;
+  }
+  if (strcmp(command, "UPDI DISABLE") == 0) {
+    return strcmp(payload, "UPDI DISABLED") == 0;
+  }
+  if (strncmp(command, "BLINK ", 6) == 0 ||
+      strncmp(command, "LED ", 4) == 0 ||
+      strncmp(command, "VALVE ", 6) == 0) {
+    return strcmp(payload, command) == 0;
+  }
+  if (strcmp(command, "MOTOR OFF") == 0) return strcmp(payload, command) == 0;
+  if (strncmp(command, "MOVE ", 5) == 0) {
+    const char *arguments = command + 5;
+    const char *separator = strchr(arguments, ' ');
+    if (separator == NULL || separator == arguments || separator[1] == '\0') return false;
+    if (strncmp(payload, "MOVE STARTED ", 13) != 0) return false;
+    payload += 13;
+    const size_t directionLength = (size_t)(separator - arguments);
+    if (strncmp(payload, arguments, directionLength) != 0 ||
+        payload[directionLength] != ' ') return false;
+    payload += directionLength + 1;
+    if (strncmp(payload, "COUNTS ", 7) != 0) return false;
+    return strcmp(payload + 7, separator + 1) == 0;
+  }
+  if (strncmp(command, "MOTOR ", 6) == 0) {
+    const char *arguments = command + 6;
+    const char *separator = strchr(arguments, ' ');
+    if (separator == NULL || separator == arguments || separator[1] == '\0') return false;
+    char expected[48];
+    snprintf(expected, sizeof(expected), "MOTOR %.*s STARTED MS %s",
+             (int)(separator - arguments), arguments, separator + 1);
+    return strcmp(payload, expected) == 0;
+  }
+  return false;
 }
 
 bool readBusResponse(uint8_t node, const char *command, char *response, size_t responseSize) {
@@ -140,7 +185,10 @@ bool requestNode(uint8_t node, const char *command, char *response, size_t respo
   for (uint8_t attempt = 0; attempt < REQUEST_ATTEMPTS; ++attempt) {
     while (busSerial.available()) busSerial.read();
     sendBusCommand(node, command);
-    if (readBusResponse(node, command, response, responseSize)) return true;
+    if (readBusResponse(node, command, response, responseSize)) {
+      activeNodeMask |= _BV(node);
+      return true;
+    }
     if (attempt + 1 < REQUEST_ATTEMPTS) delay(RETRY_DELAY_MS);
   }
   return false;
@@ -192,6 +240,10 @@ void makeNodeError(uint8_t node, char *response, size_t responseSize) {
 }
 
 bool setNodesMode(bool communication) {
+  if (activeNodeMask == 0) {
+    writeHostLine("ERR NO ACTIVE NODES");
+    return false;
+  }
   char modeCommand[12] = "MODE COMM";
   if (!communication) strcpy(modeCommand, "MODE FLASH");
   char response[RESPONSE_SIZE];
@@ -223,6 +275,44 @@ void writeSystemModeResponse() {
              selectedNode);
   }
   writeHostLine(result);
+}
+
+__attribute__((noinline))
+bool parseMoveCommand(char *forwardedCommand, size_t commandSize) {
+  char *direction = strtok(NULL, " \t");
+  char *distance = strtok(NULL, " \t");
+  char *tail = strtok(NULL, " \t");
+  char *end = NULL;
+  const long counts = distance == NULL ? -1 : strtol(distance, &end, 10);
+  if (direction == NULL ||
+      (strcmp(direction, "FORWARD") != 0 && strcmp(direction, "REVERSE") != 0) ||
+      distance == NULL || *end != '\0' || counts < 1 || counts > 2048 || tail != NULL) {
+    return false;
+  }
+
+  size_t directionLength = 0;
+  while (direction[directionLength]) ++directionLength;
+  char digits[4];
+  uint8_t digitCount = 0;
+  uint16_t remaining = (uint16_t)counts;
+  do {
+    digits[digitCount++] = (char)('0' + remaining % 10);
+    remaining /= 10;
+  } while (remaining != 0);
+  if (commandSize < 7 + directionLength + digitCount) return false;
+
+  char *output = forwardedCommand;
+  *output++ = 'M';
+  *output++ = 'O';
+  *output++ = 'V';
+  *output++ = 'E';
+  *output++ = ' ';
+  while (*direction) *output++ = *direction++;
+  *output++ = ' ';
+
+  while (digitCount != 0) *output++ = digits[--digitCount];
+  *output = '\0';
+  return true;
 }
 
 void handleCommand(char *line) {
@@ -353,12 +443,13 @@ void handleCommand(char *line) {
       return;
     }
     char response[RESPONSE_SIZE];
-    if (selected == 3 && !nodeIsActive(3)) {
-      if (!requestNode(3, "PING", response, sizeof(response))) {
-        writeHostLine("ERR NODE 3 NOT DETECTED");
+    if (!nodeIsActive(selected)) {
+      if (!requestNode(selected, "PING", response, sizeof(response))) {
+        char error[32];
+        snprintf(error, sizeof(error), "ERR NODE %u NOT DETECTED", selected);
+        writeHostLine(error);
         return;
       }
-      activeNodeMask |= _BV(3);
     }
     char selectCommand[12];
     snprintf(selectCommand, sizeof(selectCommand), "SELECT %u", selected);
@@ -417,6 +508,12 @@ void handleCommand(char *line) {
       return;
     }
     snprintf(forwardedCommand, sizeof(forwardedCommand), "BLINK %s", interval);
+  } else if (command[0] == 'M' && command[1] == 'O' && command[2] == 'V' &&
+             command[3] == 'E' && command[4] == '\0') {
+    if (!parseMoveCommand(forwardedCommand, sizeof(forwardedCommand))) {
+      writeHostLine("ERR FORMAT");
+      return;
+    }
   } else if (strcmp(command, "VALVE") == 0 || strcmp(command, "MOTOR") == 0) {
     char *argument = strtok(NULL, " \t");
     char *extra = strtok(NULL, " \t");
@@ -464,13 +561,16 @@ void init() {
     if (storedMode <= 1 && storedSelection <= LAST_NODE) {
       communicationMode = storedMode == 0;
       selectedNode = storedSelection;
+      activeNodeMask = selectedNode == 0 ? ALL_NODES_MASK : _BV(selectedNode);
     } else {
       communicationMode = true;
       selectedNode = 0;
+      activeNodeMask = ALL_NODES_MASK;
     }
   } else {
     communicationMode = true;
     selectedNode = 0;
+    activeNodeMask = ALL_NODES_MASK;
     EEPROM.update(EEPROM_MODE_ADDRESS, 0);
     EEPROM.update(EEPROM_SELECTED_ADDRESS, 0);
     EEPROM.update(EEPROM_MAGIC_ADDRESS, EEPROM_MAGIC);
@@ -496,6 +596,7 @@ void handleHostCommand() {
     }
   }
   line[length] = '\0';
+  while (line[0] == '@') memmove(line, line + 1, strlen(line));
   if (overflow || length == 0) {
     writeHostLine("ERR COMMAND TOO LONG OR INCOMPLETE");
   } else {

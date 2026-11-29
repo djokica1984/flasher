@@ -7,7 +7,7 @@ request_id="cli-$(date +%s)-$$-$RANDOM"
 result_dir="${ANDRUINO_RESULT_DIR:-/storage/emulated/0/Download/AndruinoFlash}"
 result_file="$result_dir/$request_id.log"
 sketch_root="${ANDRUINO_SKETCH_ROOT:-/storage/emulated/0/Download/andruino}"
-usage="Usage: andruino-flash startup [--usb-device PATH] [--mode COMM|FLASH] | devices | serial --usb-device PATH [--baud RATE] COMMAND... | bus --usb-device PATH VDD MASTER|[1-7] | PING|STATUS|VERSION NODE | MOVE NODE FORWARD|REVERSE 1..512 | BLINK NODE 50..60000 | SELECT NODE | DISCOVER | MODE COMM|FLASH | UPDI ENABLE|DISABLE NODE | voltages --usb-device PATH | build [--platform uno|nano|attiny1614] [SKETCH_DIR_OR_INO...] | flash-sketch [--strict-master] [--platform uno|nano|attiny1614] [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--yes] [--node 1..7] [--usb-device PATH] SKETCH_DIR_OR_INO | flash-platform [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--yes] [--node 1..7] [--usb-device PATH] uno|nano|attiny1614 HEX | signature [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--usb-device PATH] | flash [--usb-device PATH] HEX | run [--usb-device PATH] -- AVRDUDE_OPTIONS..."
+usage="Usage: andruino-flash startup [--usb-device PATH] [--mode COMM|FLASH] | devices | serial --usb-device PATH [--baud RATE] COMMAND... | bus --usb-device PATH VDD MASTER|[1-7] | PING|STATUS|VERSION NODE | MOVE NODE FORWARD|REVERSE 1..2048 | BLINK NODE 50..60000 | SELECT NODE | DISCOVER | MODE COMM|FLASH | UPDI ENABLE|DISABLE NODE | voltages --usb-device PATH | build [--platform uno|nano|attiny1614] [SKETCH_DIR_OR_INO...] | flash-sketch [--strict-master] [--platform uno|nano|attiny1614] [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--yes] [--node 1..7] [--usb-device PATH] SKETCH_DIR_OR_INO | flash-platform [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--yes] [--node 1..7] [--usb-device PATH] uno|nano|attiny1614 HEX | signature [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--usb-device PATH] | flash [--usb-device PATH] HEX | run [--usb-device PATH] -- AVRDUDE_OPTIONS..."
 usb_device_path=""
 service_action="run"
 avrdude_args=()
@@ -395,7 +395,7 @@ startup_system() {
 flash_platform() {
     local platform="$1"
     local firmware="$2"
-    local expected_hash legacy_hash actual_hash
+    local expected_hash legacy_hash combined_hash response_fix_hash move_match_hash response_buffer_hash move_limit_hash single_node_mask_hash actual_hash
     if [[ ! -f "$firmware" ]]; then
         echo "Firmware file does not exist: $firmware" >&2
         return 2
@@ -408,6 +408,12 @@ flash_platform() {
     if [[ "$platform" == "nano" && "$firmware" == *jtag2updi* ]]; then
         expected_hash="3b97508d0213d95344d9718228f83e563f4542221061edda233b44a9890a8744"
         legacy_hash="19889521fed85125927b623edbc3c55cfa6fcca74e4fa6aed625c4088e9a9c5d"
+        combined_hash="cfa66631c66ec37c8da8ab9ee9716298b74f4cd4b657a30f0e80b5539b844a47"
+        response_fix_hash="c5e4ed8af907cab09f98d1da213e767fc019a2843a5305a1ed54a530239ba28f"
+        move_match_hash="e5edbdf100d9d61cf58d16112c7064713e8fe602b633955199c0288f7307eba9"
+        response_buffer_hash="be483da1637665e04e9f4c629ec77b2f0414f53f0db446626502424a07fd115a"
+        move_limit_hash="51d5f37578906325b87da1a9f403047fb7ba48184eddee44a184a92d29d383fd"
+        single_node_mask_hash="3bddff4fe753bf92e351282fb8fe86eb13e6ecbdaec13fb0812f5fa9506f8a86"
         if ! command -v sha256sum >/dev/null 2>&1; then
             echo "sha256sum is required to verify the approved Nano JTAG2UPDI image." >&2
             return 1
@@ -416,9 +422,16 @@ flash_platform() {
             echo "Could not verify Nano JTAG2UPDI firmware: $firmware" >&2
             return 1
         fi
-        if [[ "$actual_hash" != "$expected_hash" && "$actual_hash" != "$legacy_hash" ]]; then
-            echo "Refusing unverified Nano JTAG2UPDI image; use the verified baseline or VDD-enabled strict source build." >&2
-            echo "Approved SHA-256 values: $legacy_hash and $expected_hash" >&2
+        if [[ "$actual_hash" != "$expected_hash" &&
+              "$actual_hash" != "$legacy_hash" &&
+              "$actual_hash" != "$combined_hash" &&
+              "$actual_hash" != "$response_fix_hash" &&
+              "$actual_hash" != "$move_match_hash" &&
+              "$actual_hash" != "$response_buffer_hash" &&
+              "$actual_hash" != "$move_limit_hash" &&
+              "$actual_hash" != "$single_node_mask_hash" ]]; then
+            echo "Refusing unverified Nano JTAG2UPDI image; use an approved strict-source build." >&2
+            echo "Approved SHA-256 values: $legacy_hash, $expected_hash, $combined_hash, $response_fix_hash, $move_match_hash, $response_buffer_hash, $move_limit_hash, and $single_node_mask_hash" >&2
             return 2
         fi
     fi
@@ -524,11 +537,11 @@ case "$action" in
               ! "$bus_command" =~ ^DISCOVER$ &&
               ! "$bus_command" =~ ^UPDI[[:space:]]+(ENABLE|DISABLE)[[:space:]]+[1-7]$ &&
               ! "$bus_command" =~ ^VALVE[[:space:]]+[1-7][[:space:]]+(ON|OFF)$ &&
-              ! "$bus_command" =~ ^MOVE[[:space:]]+[1-7][[:space:]]+(FORWARD|REVERSE)[[:space:]]+([1-9]|[1-9][0-9]|[1-4][0-9]{2}|50[0-9]|51[0-2])$ &&
+              ! "$bus_command" =~ ^MOVE[[:space:]]+[1-7][[:space:]]+(FORWARD|REVERSE)[[:space:]]+([1-9]|[1-9][0-9]|[1-9][0-9]{2}|1[0-9]{3}|20[0-3][0-9]|204[0-8])$ &&
               ! "$bus_command" =~ ^MOTOR[[:space:]]+[1-7][[:space:]]+OFF$ &&
               ! "$bus_command" =~ ^MOTOR[[:space:]]+[1-7][[:space:]]+(FORWARD|REVERSE)[[:space:]]+[1-9][0-9]*$ ]]; then
             echo "Invalid bus command: $bus_command" >&2
-            echo "Use VDD MASTER|<node>, PING|STATUS|VERSION|STOP|... <node>, MOVE <node> <FORWARD|REVERSE> <1..512>, BLINK <node> <50..60000>, VALVE <node> ON|OFF, or MOTOR <node> OFF|FORWARD|REVERSE [ms]." >&2
+            echo "Use VDD MASTER|<node>, PING|STATUS|VERSION|STOP|... <node>, MOVE <node> <FORWARD|REVERSE> <1..2048>, BLINK <node> <50..60000>, VALVE <node> ON|OFF, or MOTOR <node> OFF|FORWARD|REVERSE [ms]." >&2
             exit 2
         fi
         service_action="bus"
