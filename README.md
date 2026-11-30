@@ -24,6 +24,10 @@ For a Windows-only uploader that flashes compiled AVR HEX files through
 ArduinoISP, see
 [docs/WINDOWS_ARDUINOISP_UPLOADER.md](docs/WINDOWS_ARDUINOISP_UPLOADER.md).
 
+For the Digispark-style ATtiny85 bootloader and USB blink procedure, including
+reusable Windows PowerShell scripts, see
+[docs/ATTINY85_DIGISPARK_FLASHING.md](docs/ATTINY85_DIGISPARK_FLASHING.md).
+
 ## Build
 
 Requirements: Android Studio/SDK, JDK 17, Android NDK `28.2.13676358`, CMake
