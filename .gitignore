@@ -5,3 +5,4 @@ app/build/
 app/.cxx/
 wrapper-temp/
 local.properties
+andruino/esp8266/ActuatorGateway/secrets.h
