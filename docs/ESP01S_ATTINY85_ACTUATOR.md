@@ -425,18 +425,20 @@ python -m venv "$HOME/.venvs/andruino-mqtt"
 python -m pip install -r tools/requirements-actuator-mqtt.txt
 ```
 
-Copy the trusted CA PEM file supplied by the broker to Termux, then configure
-the connection. Enter the password without echoing it or putting it in shell
-history:
+Enable Termux storage access if it has not already been granted, then confirm
+the copied CA is visible:
 
 ```sh
-export ANDRUINO_MQTT_HOST='your-cluster-host'
-export ANDRUINO_MQTT_DEVICE_ID='actuator-node-1'
-export ANDRUINO_MQTT_USERNAME='your-phone-user'
-export ANDRUINO_MQTT_CA_FILE="$HOME/broker-root-ca.pem"
-read -rs -p 'MQTT password: ' ANDRUINO_MQTT_PASSWORD
-printf '\n'
-export ANDRUINO_MQTT_PASSWORD
+termux-setup-storage
+test -r "$HOME/storage/downloads/AndruinoActuator/emqxsl-ca.crt"
+```
+
+The `actuator_mqtt_termux.sh` launcher sets the EMQX host, device ID, phone
+username, and CA path. It prompts for the password without echoing or saving
+it, then passes the supplied command to the Python client:
+
+```sh
+bash tools/actuator_mqtt_termux.sh --command "PING 1"
 ```
 
 With the ESP on WLAN and the ATtiny85 connected by crossed UART plus common
@@ -447,31 +449,23 @@ while leaving mobile data enabled. The ESP can remain on its WLAN; both
 clients connect outbound to EMQX, so no router port forwarding is required.
 
 ```sh
-python tools/actuator_mqtt_cli.py --command "PING 1"
-python tools/actuator_mqtt_cli.py --command "VERSION 1"
-python tools/actuator_mqtt_cli.py --command "STATUS 1"
-python tools/actuator_mqtt_cli.py --command "VDD MASTER"
-python tools/actuator_mqtt_cli.py --command "VDD 1"
-python tools/actuator_mqtt_cli.py --command "ANGLE 1"
-python tools/actuator_mqtt_cli.py --command "READ_ENCODER 1"
+bash tools/actuator_mqtt_termux.sh --command "PING 1"
+bash tools/actuator_mqtt_termux.sh --command "VERSION 1"
+bash tools/actuator_mqtt_termux.sh --command "STATUS 1"
+bash tools/actuator_mqtt_termux.sh --command "VDD MASTER"
+bash tools/actuator_mqtt_termux.sh --command "VDD 1"
+bash tools/actuator_mqtt_termux.sh --command "ANGLE 1"
+bash tools/actuator_mqtt_termux.sh --command "READ_ENCODER 1"
 ```
 
 In a second Termux session, enter the repository, activate the same virtual
-environment, and set the phone's connection variables there as well (shell
-environment variables are not shared between Termux sessions). Then start the
-persistent status watcher:
+environment there as well. Then start the persistent status watcher; the
+launcher prompts for the phone password in each session:
 
 ```sh
 cd ~/flasher
 . "$HOME/.venvs/andruino-mqtt/bin/activate"
-export ANDRUINO_MQTT_HOST='your-deployment-host'
-export ANDRUINO_MQTT_DEVICE_ID='actuator-node-1'
-export ANDRUINO_MQTT_USERNAME='your-phone-user'
-export ANDRUINO_MQTT_CA_FILE="$HOME/emqx-serverless-ca.pem"
-read -rs -p 'Phone MQTT password: ' ANDRUINO_MQTT_PASSWORD
-printf '\n'
-export ANDRUINO_MQTT_PASSWORD
-python tools/actuator_mqtt_cli.py --watch-status
+bash tools/actuator_mqtt_termux.sh --watch-status
 ```
 
 It prints each status payload and labels the broker's initial retained status
@@ -495,8 +489,8 @@ Because the initial ATtiny85 firmware is deliberately compiled with outputs
 disabled, these should return an explicit `ACTUATORS DISABLED` error:
 
 ```sh
-python tools/actuator_mqtt_cli.py --command "MOTOR 1 FORWARD 200"
-python tools/actuator_mqtt_cli.py --command "VALVE 1 ON"
+bash tools/actuator_mqtt_termux.sh --command "MOTOR 1 FORWARD 200"
+bash tools/actuator_mqtt_termux.sh --command "VALVE 1 ON"
 ```
 
 That error is the expected safe result at this stage. If `PING` fails, check
