@@ -28,8 +28,9 @@ For the Digispark-style ATtiny85 bootloader and USB blink procedure, including
 reusable Windows PowerShell scripts, see
 [docs/ATTINY85_DIGISPARK_FLASHING.md](docs/ATTINY85_DIGISPARK_FLASHING.md).
 
-For the ESP-01S/ATtiny85 single-node actuator pair, MQTT/Termux command setup,
-initial firmware, and hardware safety checklist, see
+For the ESP-01S/ATtiny85 single-node actuator pair, EMQX Serverless
+MQTT/Termux command and status monitoring, initial firmware, and hardware
+safety checklist, see
 [docs/ESP01S_ATTINY85_ACTUATOR.md](docs/ESP01S_ATTINY85_ACTUATOR.md).
 
 ## Build

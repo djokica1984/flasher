@@ -354,16 +354,48 @@ that temporary network on the phone and enter the WLAN credentials. The phone
 and ESP do not need to be on the same WLAN for remote commands, but both need
 Internet access to the MQTT broker. If the device is moved to a WLAN with
 different credentials, use the setup portal to provision that network.
+The WLAN must allow DNS and outbound TLS to the broker on port `8883`;
+WiFiManager does not solve captive-portal login or networks that block MQTT.
 
-### 4. Create MQTT broker access
+### 4. Create EMQX Cloud Serverless access
 
-Choose a broker service that offers an Internet-reachable MQTT/TLS endpoint
-(typically port 8883), username/password authentication, a CA certificate,
-and per-topic access control. Create a cluster/instance in the provider
-dashboard, then create separate credentials for the ESP and phone. Copy the
-broker's TLS hostname, port, and trusted root CA certificate from its
-connection instructions. Do not substitute the example certificate or use
-TLS-disabled/insecure mode.
+Create an EMQX Cloud account and a **Serverless** deployment in the EMQX
+console. The account and deployment must be created by you; do not send account
+passwords or MQTT passwords in chat. EMQX currently documents TLS-only
+Serverless MQTT on port `8883`, standard MQTT topics, retained messages, Will
+messages, and topic access control. This matches the gateway's existing MQTT
+protocol, so no topic or message-format rewrite is needed.
+
+Set the monthly spend limit to `$0` for initial testing, so use is restricted
+to the free quota. The current plan lists 1 million session-minutes and 1 GB
+of traffic per month, with a maximum of 10 publishes/second per client.
+Monitor usage in the console; do not enable paid overage until you have
+reviewed the pricing. EMQX documents that a Serverless deployment may stop
+after 30 days without an active connection and may be deleted if it is not
+reactivated within the following 30 days.
+
+From the deployment overview, record its **host** and download its **CA
+certificate**. Do not use the example CA, disable certificate verification,
+or switch to plaintext MQTT. Follow EMQX's current
+[Serverless setup guide](https://docs.emqx.com/en/cloud/latest/create/serverless.html),
+[plan limits](https://docs.emqx.com/en/cloud/latest/price/plans.html), and
+[ESP8266 TLS guide](https://docs.emqx.com/en/cloud/latest/connect_to_deployments/esp8266.html);
+the console labels can change over time.
+
+Under **Access Control / Authentication**, create distinct MQTT users and
+passwords for the ESP gateway and the phone. Configure topic permissions for
+the default device ID as follows:
+
+| Client | Publish | Subscribe |
+|---|---|---|
+| ESP gateway | `andruino/v1/actuator-node-1/reply`, `andruino/v1/actuator-node-1/status` | `andruino/v1/actuator-node-1/cmd` |
+| Phone | `andruino/v1/actuator-node-1/cmd` | `andruino/v1/actuator-node-1/reply`, `andruino/v1/actuator-node-1/status` |
+
+The ESP needs permission to publish the retained status and its retained
+offline Last Will to the status topic. The phone needs read permission on that
+topic to observe live and retained status. Keep the ESP's fixed client ID
+`andruino-actuator-node-1`; the command client generates a distinct ID for
+each connection.
 
 The default device ID is `actuator-node-1`, yielding these topics:
 
@@ -373,13 +405,10 @@ andruino/v1/actuator-node-1/reply
 andruino/v1/actuator-node-1/status
 ```
 
-If the broker supports ACLs, configure the ESP account to subscribe to `cmd`
-and publish `reply` and `status`; configure the phone account to publish `cmd`
-and subscribe to `reply` (and `status` if you later add a monitor). Both
-accounts need only this device's topic prefix. Fill the ESP's ignored local
-`secrets.h` with the broker hostname/port, ESP credentials, and full trusted
-root CA PEM as escaped `\n` lines. Keep the phone's separate credentials and
-CA file in Termux, not in the repository.
+Fill the ignored local `andruino/esp8266/ActuatorGateway/secrets.h` with the
+deployment host, port `8883`, ESP username/password, and downloaded CA PEM as
+escaped `\n` lines. Keep the phone's separate username/password and CA file in
+Termux, not in the repository. The device ID and topic format stay unchanged.
 
 ### 5. Install the Android command client and check communications
 
@@ -413,6 +442,10 @@ export ANDRUINO_MQTT_PASSWORD
 With the ESP on WLAN and the ATtiny85 connected by crossed UART plus common
 ground, run these **without the 12 V actuator supply**:
 
+To confirm remote access over cellular, turn off Wi-Fi on the Android phone
+while leaving mobile data enabled. The ESP can remain on its WLAN; both
+clients connect outbound to EMQX, so no router port forwarding is required.
+
 ```sh
 python tools/actuator_mqtt_cli.py --command "PING 1"
 python tools/actuator_mqtt_cli.py --command "VERSION 1"
@@ -422,6 +455,35 @@ python tools/actuator_mqtt_cli.py --command "VDD 1"
 python tools/actuator_mqtt_cli.py --command "ANGLE 1"
 python tools/actuator_mqtt_cli.py --command "READ_ENCODER 1"
 ```
+
+In a second Termux session, enter the repository, activate the same virtual
+environment, and set the phone's connection variables there as well (shell
+environment variables are not shared between Termux sessions). Then start the
+persistent status watcher:
+
+```sh
+cd ~/flasher
+. "$HOME/.venvs/andruino-mqtt/bin/activate"
+export ANDRUINO_MQTT_HOST='your-deployment-host'
+export ANDRUINO_MQTT_DEVICE_ID='actuator-node-1'
+export ANDRUINO_MQTT_USERNAME='your-phone-user'
+export ANDRUINO_MQTT_CA_FILE="$HOME/emqx-serverless-ca.pem"
+read -rs -p 'Phone MQTT password: ' ANDRUINO_MQTT_PASSWORD
+printf '\n'
+export ANDRUINO_MQTT_PASSWORD
+python tools/actuator_mqtt_cli.py --watch-status
+```
+
+It prints each status payload and labels the broker's initial retained status
+as `[retained]`; subsequent updates are labeled `[live]`. Leave it running
+while testing commands. To test the Last Will, keep actuator power disconnected
+and remove ESP power without gracefully disconnecting MQTT. Wait for the
+broker to detect the lost connection; the watcher should then show an
+`{"online":false}` status update. It may be labeled `[live]` in the current
+watch session. Stop and restart the watcher to confirm the broker retained
+that offline status; the new subscription should label it `[retained]`. Power
+the ESP back on and verify that online status and then the combined sensor and
+VDD readings arrive. Press Ctrl+C to stop the watcher.
 
 Expected examples include `NODE 1 PONG`, a combined `NODE 1 STATUS ...`
 response, and millivolt readings. VDD values are estimates: compare each
