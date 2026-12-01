@@ -53,6 +53,52 @@ the motor stopped when `nSLEEP` is active.
 The ESP uses GPIO0/GPIO2 for the AS5600 I2C bus, with pull-ups to 3.3 V. Verify
 that the encoder board's pull-ups are also to 3.3 V, not 5 V.
 
+## Bench assembly overview
+
+Wire the system as two supply rails with one shared ground. The 12 V rail is
+for the actuators only; the ESP-01S and ATtiny85 need a regulated 3.3 V logic
+rail. Do not join regulator outputs together:
+
+```text
+regulated 3.3 V  ---> ESP-01S VCC, ATtiny85 pin 8, AS5600 VCC
+3.3 V ground    ---> ESP-01S GND, ATtiny85 pin 4, AS5600 GND,
+                     DRV8871 GND, valve-supply negative
+
+12 V positive   ---> DRV8871 VM, valve coil positive
+DRV8871 OUT1/2  ---> motor leads
+ATtiny85 PB0/1  ---> DRV8871 IN1/IN2
+valve coil low  ---> N-MOSFET drain; MOSFET source ---> common ground
+ATtiny85 PB2    ---> MOSFET gate through a small series resistor
+```
+
+Fit the flyback diode across a DC valve coil (cathode to +12 V, anode to the
+MOSFET-drain/coil-low end) unless the valve or driver module already includes
+verified suppression. Fit a gate-to-source pulldown and pulldowns on the two
+DRV8871 inputs; a typical starting value is 10 kOhm, subject to the driver
+board and MOSFET specifications. Add local decoupling at both MCUs and the
+motor driver, and fuse the actuator supply/branches for the wiring and loads.
+The motor and valve may share a 12 V supply only if it can handle their
+combined current and transients.
+
+The BS170 is not assumed to be suitable: use a MOSFET whose datasheet
+guarantees sufficiently low on-resistance at 2.5/3.3 V gate drive, and whose
+voltage/current/thermal ratings cover the actual valve. Do not leave DRV8871
+`nSLEEP` floating. The design has no spare ATtiny85 pin for it; follow the
+specific carrier-board datasheet and confirm how it is held enabled. Keep a
+physical switch or cutoff in the actuator supply. MQTT STOP and firmware
+timeouts are not emergency-stop hardware.
+
+Mount the AS5600 magnet centered on the motor shaft and within the sensor
+board's specified axial gap/alignment. This affects position accuracy and
+must be checked mechanically; the sensor's I2C response alone does not prove
+the magnet is correctly mounted.
+
+For ESP-01S serial flashing, temporarily disconnect its UART wires to the
+ATtiny85 and its I2C wires to the AS5600. The flash-mode GPIO0 strap pulls low,
+whereas GPIO0 is the encoder SDA pin during normal operation. Disconnect the
+12 V actuator rail and keep all loads off the board while flashing either
+MCU.
+
 ## Safe ATtiny85 firmware stage
 
 The current build keeps physical actuator outputs disabled by default. The
@@ -101,6 +147,23 @@ For ISP, use a programmer whose target power and logic signals are verified at
 3.3 V target. The ATtiny85 ISP signals overlap the actuator pins: PB0/MOSI,
 PB1/MISO, and PB2/SCK. Keep both 12 V load supplies disconnected during ISP
 programming, and verify that the motor driver cannot energize the motor.
+
+For a standalone ATtiny85 in an 8-pin DIP, the ISP header connections are:
+
+| ATtiny85 DIP pin | ISP signal |
+|---:|---|
+| 1 / PB5 / RESET | RESET |
+| 4 / GND | GND |
+| 5 / PB0 | MOSI |
+| 6 / PB1 | MISO |
+| 7 / PB2 | SCK |
+| 8 / VCC | 3.3 V target supply |
+
+Use the USBasp profile below only if that specific programmer is configured
+for both 3.3 V target power and 3.3 V I/O. Disconnect the ESP and actuators
+during ISP. If using a 5 V Nano as ISP, level-shift every programmer signal
+that reaches the 3.3 V target and power the target from a regulated 3.3 V
+supply; do not connect the Nano's 5 V output directly to the target.
 
 The build can be tested with physical actuator outputs enabled using:
 
@@ -176,107 +239,236 @@ hard duration limits. The MQTT command request ID is cached to prevent a
 re-delivered last request from actuating twice. These are software safeguards,
 not a substitute for a physical emergency cutoff.
 
-## MQTT setup and Termux client
+## Ordered commissioning and tests
 
-Both the ESP and Android phone initiate outbound TLS connections to the same
-publicly reachable MQTT broker. This avoids router port forwarding and keeps
-working when the phone uses mobile data, but depends on Internet access and
-the broker. Select a broker that provides MQTT over TLS (normally port 8883),
-per-device username/password authentication, a current trusted root CA PEM,
-and topic ACLs. Restrict the ESP account to this device's `cmd`, `reply`, and
-`status` topics; use a different credential for the phone if the broker
-supports it. Do not use an unauthenticated public broker or disable TLS
-certificate validation.
+Use this order so each stage can be checked before adding the next:
 
-1. Create a broker account and unique device/phone credentials. Note the TLS
-   hostname, port, username, password, and the trusted root CA certificate.
-2. Make a local copy of `secrets.example.h` named `secrets.h` in
-   `andruino/esp8266/ActuatorGateway`. Replace the broker hostname, device and
-   client IDs, username, password, and placeholder CA text. `secrets.h` is
-   ignored by Git; never commit credentials. Put the complete root CA PEM in
-   `MQTT_ROOT_CA_PEM`, preserving each line break as `\n` in the C string.
-3. Install Arduino CLI's ESP8266 core and the tested libraries, then compile:
+### 1. Prepare the tools
 
-   ```powershell
-   arduino-cli core install esp8266:esp8266
-   arduino-cli lib install "WiFiManager@2.0.17" "PubSubClient@2.8.0"
-   arduino-cli compile --fqbn "esp8266:esp8266:generic:eesz=1M" `
-     --output-dir .\build\esp01s-gateway `
-     .\andruino\esp8266\ActuatorGateway
-   ```
+On Windows, the Arduino IDE installation used for the verified builds includes
+Arduino CLI at:
 
-   The installed Arduino core used for the current compile was ESP8266 3.1.2.
-   The local `secrets.h` must exist for compilation; the example certificate
-   is intentionally invalid and only shows the required format. The verified
-   build uses about 41% of flash and 93% of IRAM, so check memory use after
-   adding libraries or features.
-4. Flash the resulting `ActuatorGateway.ino.bin` to the ESP-01S using the
-   V1350 YP-05 USB-C-to-TTL adapter in its 3.3 V logic setting. Cross adapter
-   TX/RX with ESP RX/TX and join grounds. The adapter's 3.3 V jumper selects
-   logic level; do not assume its regulator can supply ESP Wi-Fi peak current.
-   Use a regulated 3.3 V supply rated for the ESP's peak current if needed,
-   with common ground, and do not connect the adapter's 3.3 V output and an
-   external regulator output together.
-5. To enter serial-flash mode, hold ESP GPIO0 low, keep GPIO2 and CH_PD/EN
-   high, reset the ESP, then start the upload. Remove the GPIO0 strap and
-   reset again for normal boot. During normal operation GPIO0/GPIO2 are the
-   AS5600 SDA/SCL pins and must have 3.3 V pull-ups. Disconnect the ATtiny85
-   and all 12 V loads while flashing until the board-specific boot wiring and
-   signal levels have been verified.
-   After putting the ESP into serial-flash mode and selecting the adapter's
-   COM port, upload the compiled binary with:
+```powershell
+$arduinoCli = "$env:ProgramFiles\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe"
+& $arduinoCli version
+```
 
-   ```powershell
-   arduino-cli upload --fqbn "esp8266:esp8266:generic:eesz=1M" `
-     --port COM8 `
-     --input-file .\build\esp01s-gateway\ActuatorGateway.ino.bin
-   ```
+Install the required board cores and ESP libraries if they are not already
+present:
 
-   Replace `COM8` with the adapter's current port.
-6. On first boot, connect the phone to the `Andruino-Setup` Wi-Fi portal and
-   enter the current WLAN credentials. If the device cannot reconnect to a
-   saved WLAN after it has moved, reboot it to open the setup portal again.
-   This provisioning stores WLAN credentials on the ESP; it does not transmit
-   them through MQTT.
-7. Copy `tools/actuator_mqtt_cli.py` and
-   `tools/requirements-actuator-mqtt.txt` to the phone. In Termux, install
-   Python 3.10 or newer and the client dependency in a virtual environment:
+```powershell
+& $arduinoCli config add board_manager.additional_urls `
+  https://drazzy.com/package_drazzy.com_index.json
+& $arduinoCli core update-index
+& $arduinoCli core install ATTinyCore:avr@1.5.2
+& $arduinoCli core install esp8266:esp8266@3.1.2
+& $arduinoCli lib install "WiFiManager@2.0.17" "PubSubClient@2.8.0"
+```
 
-   ```sh
-   pkg install python
-   python -m venv "$HOME/.venvs/andruino-mqtt"
-   . "$HOME/.venvs/andruino-mqtt/bin/activate"
-   python -m pip install -r requirements-actuator-mqtt.txt
-   ```
+The commands below assume the repository root is the current PowerShell
+directory. If you have cloned the development branch, check it out before
+building:
 
-   Set broker values in the Termux shell without putting the password in the
-   command history. Copy the broker's trusted root CA PEM to a local file:
+```powershell
+git clone --branch feature/esp01s-attiny85-mqtt `
+  https://github.com/djokica1984/flasher.git
+Set-Location .\flasher
+```
 
-   ```sh
-   export ANDRUINO_MQTT_HOST='broker.example.net'
-   export ANDRUINO_MQTT_USERNAME='phone-user'
-   export ANDRUINO_MQTT_DEVICE_ID='actuator-node-1'
-   export ANDRUINO_MQTT_CA_FILE="$HOME/broker-root-ca.pem"
-   read -rs -p 'Broker password: ' ANDRUINO_MQTT_PASSWORD
-   printf '\n'
-   export ANDRUINO_MQTT_PASSWORD
-   ```
+### 2. Flash the ATtiny85 safely (outputs disabled)
 
-   Send one command per invocation:
+First assemble only the ATtiny85, decoupling capacitor, and a verified 3.3 V
+ISP connection. Leave the 12 V rail, motor, valve, ESP UART, and driver
+disconnected. Confirm DIP pin 1 orientation before applying power.
+Before changing fuses, make sure the programmer can read the ATtiny85 device
+signature and reports the expected target supply voltage.
 
-   ```sh
-   python actuator_mqtt_cli.py --command "PING 1"
-   python actuator_mqtt_cli.py --command "STATUS 1"
-   python actuator_mqtt_cli.py --command "VDD MASTER"
-   python actuator_mqtt_cli.py --command "VDD 1"
-   python actuator_mqtt_cli.py --command "MOVE 1 FORWARD 80"
-   python actuator_mqtt_cli.py --command "STOP 1"
-   ```
+Compile the default firmware and program the clock/BOD fuses for the internal
+8 MHz clock and 2.7 V brownout level. ATTinyCore's “No bootloader” board
+profile's burn step writes the matching fuses; it does not install
+Micronucleus:
 
-   The client subscribes to the pair's reply topic before publishing, uses a
-   unique request ID, verifies the broker certificate, and prints only the
-   matching response. The broker/device ID and credentials in the phone
-   environment must match the ESP's local configuration.
+```powershell
+$tinyFqbn = "ATTinyCore:avr:attinyx5:chip=85,clock=8internal,millis=enabled,TimerClockSource=default,LTO=enable,eesave=aenable,bod=2v7"
+& $arduinoCli compile --fqbn $tinyFqbn `
+  --output-dir .\build\attiny85 `
+  .\andruino\attiny85\ActuatorNode1
+& $arduinoCli burn-bootloader --fqbn $tinyFqbn --programmer usbasp
+& $arduinoCli upload --fqbn $tinyFqbn --programmer usbasp `
+  --input-file .\build\attiny85\ActuatorNode1.ino.hex
+```
+
+Replace `usbasp` with the programmer profile you actually use. The fuse step
+is hardware-affecting; do not run it until the programmer, target voltage,
+and ISP wiring are verified. Preserve RESET/SPI programming capability.
+After flashing, read back/verify the device with the programmer if supported.
+If the selected Arduino CLI version does not accept a precompiled
+`--input-file` with that programmer, use its normal sketch-directory upload
+instead:
+
+```powershell
+& $arduinoCli upload --fqbn $tinyFqbn --programmer usbasp `
+  .\andruino\attiny85\ActuatorNode1
+```
+
+### 3. Assemble and flash the ESP-01S
+
+Before powering the ESP, check the V1350 YP-05 adapter's 3.3 V logic setting
+with a meter. The adapter UART connections are crossed:
+
+| V1350 YP-05 | ESP-01S |
+|---|---|
+| TXD | RX / GPIO3 |
+| RXD | TX / GPIO1 |
+| GND | GND |
+| 3V3 | VCC only if its regulator is adequate for ESP current peaks |
+
+Power the ESP from one regulated 3.3 V source only. The adapter's 3.3 V jumper
+sets its logic level and may not mean its 3.3 V power output can supply the
+ESP. Tie grounds together if an external regulator powers the ESP; do not
+connect the adapter's 3.3 V output at the same time.
+
+For boot straps, keep CH_PD/EN high and GPIO2 high. To enter serial download
+mode, hold GPIO0 low while resetting/powering the ESP, then release GPIO0
+after it has entered the bootloader. GPIO0 must be high again for normal
+startup. Reset with GPIO0 high after flashing.
+
+Create a local `secrets.h` from the example and fill it with the broker values
+in step 4 before compiling. Change `COM8` to the adapter's actual port:
+
+```powershell
+Copy-Item .\andruino\esp8266\ActuatorGateway\secrets.example.h `
+  .\andruino\esp8266\ActuatorGateway\secrets.h
+# Edit secrets.h locally; do not commit it.
+$espFqbn = "esp8266:esp8266:generic:eesz=1M"
+& $arduinoCli compile --fqbn $espFqbn `
+  --output-dir .\build\esp01s-gateway `
+  .\andruino\esp8266\ActuatorGateway
+& $arduinoCli upload --fqbn $espFqbn --port COM8 `
+  --input-file .\build\esp01s-gateway\ActuatorGateway.ino.bin
+```
+
+After upload, remove the GPIO0-to-ground strap and reset the ESP. If no WLAN is
+provisioned, it opens the `Andruino-Setup` access point for WiFiManager. Join
+that temporary network on the phone and enter the WLAN credentials. The phone
+and ESP do not need to be on the same WLAN for remote commands, but both need
+Internet access to the MQTT broker. If the device is moved to a WLAN with
+different credentials, use the setup portal to provision that network.
+
+### 4. Create MQTT broker access
+
+Choose a broker service that offers an Internet-reachable MQTT/TLS endpoint
+(typically port 8883), username/password authentication, a CA certificate,
+and per-topic access control. Create a cluster/instance in the provider
+dashboard, then create separate credentials for the ESP and phone. Copy the
+broker's TLS hostname, port, and trusted root CA certificate from its
+connection instructions. Do not substitute the example certificate or use
+TLS-disabled/insecure mode.
+
+The default device ID is `actuator-node-1`, yielding these topics:
+
+```text
+andruino/v1/actuator-node-1/cmd
+andruino/v1/actuator-node-1/reply
+andruino/v1/actuator-node-1/status
+```
+
+If the broker supports ACLs, configure the ESP account to subscribe to `cmd`
+and publish `reply` and `status`; configure the phone account to publish `cmd`
+and subscribe to `reply` (and `status` if you later add a monitor). Both
+accounts need only this device's topic prefix. Fill the ESP's ignored local
+`secrets.h` with the broker hostname/port, ESP credentials, and full trusted
+root CA PEM as escaped `\n` lines. Keep the phone's separate credentials and
+CA file in Termux, not in the repository.
+
+### 5. Install the Android command client and check communications
+
+In Termux, install Git and Python, clone the feature branch, create a Python
+virtual environment, and install the pinned Paho MQTT client:
+
+```sh
+pkg install git python
+git clone --branch feature/esp01s-attiny85-mqtt \
+  https://github.com/djokica1984/flasher.git
+cd flasher
+python -m venv "$HOME/.venvs/andruino-mqtt"
+. "$HOME/.venvs/andruino-mqtt/bin/activate"
+python -m pip install -r tools/requirements-actuator-mqtt.txt
+```
+
+Copy the trusted CA PEM file supplied by the broker to Termux, then configure
+the connection. Enter the password without echoing it or putting it in shell
+history:
+
+```sh
+export ANDRUINO_MQTT_HOST='your-cluster-host'
+export ANDRUINO_MQTT_DEVICE_ID='actuator-node-1'
+export ANDRUINO_MQTT_USERNAME='your-phone-user'
+export ANDRUINO_MQTT_CA_FILE="$HOME/broker-root-ca.pem"
+read -rs -p 'MQTT password: ' ANDRUINO_MQTT_PASSWORD
+printf '\n'
+export ANDRUINO_MQTT_PASSWORD
+```
+
+With the ESP on WLAN and the ATtiny85 connected by crossed UART plus common
+ground, run these **without the 12 V actuator supply**:
+
+```sh
+python tools/actuator_mqtt_cli.py --command "PING 1"
+python tools/actuator_mqtt_cli.py --command "VERSION 1"
+python tools/actuator_mqtt_cli.py --command "STATUS 1"
+python tools/actuator_mqtt_cli.py --command "VDD MASTER"
+python tools/actuator_mqtt_cli.py --command "VDD 1"
+python tools/actuator_mqtt_cli.py --command "ANGLE 1"
+python tools/actuator_mqtt_cli.py --command "READ_ENCODER 1"
+```
+
+Expected examples include `NODE 1 PONG`, a combined `NODE 1 STATUS ...`
+response, and millivolt readings. VDD values are estimates: compare each
+against a multimeter before using them diagnostically. Slowly turn the
+AS5600 magnet by hand and verify `ANGLE 1` changes. `RESET_ENCODER 1` sets the
+relative count to zero while the actuator is idle.
+
+Because the initial ATtiny85 firmware is deliberately compiled with outputs
+disabled, these should return an explicit `ACTUATORS DISABLED` error:
+
+```sh
+python tools/actuator_mqtt_cli.py --command "MOTOR 1 FORWARD 200"
+python tools/actuator_mqtt_cli.py --command "VALVE 1 ON"
+```
+
+That error is the expected safe result at this stage. If `PING` fails, check
+the Wi-Fi portal, broker hostname/TLS certificate/time, credentials and ACLs,
+then verify the ESP/ATtiny crossed UART wires, shared ground, 3.3 V levels, and
+9600 baud firmware. Do not proceed to actuators just because MQTT itself
+connects.
+
+### 6. Enable physical outputs only after electrical review
+
+Do not do this until the motor stall current, valve current, driver current
+limit, `nSLEEP`, MOSFET gate-drive rating, flyback path, supply, and physical
+cutoff have been confirmed. Secure the mechanism, keep people clear, and use
+a current-limited bench supply and a low-risk test setup. Then build and flash
+the output-enabled ATtiny85 firmware:
+
+```powershell
+& $arduinoCli compile --fqbn $tinyFqbn `
+  --build-property "compiler.cpp.extra_flags=-DACTUATOR_OUTPUTS_ENABLED=1" `
+  --output-dir .\build\attiny85-enabled `
+  .\andruino\attiny85\ActuatorNode1
+& $arduinoCli upload --fqbn $tinyFqbn --programmer usbasp `
+  --input-file .\build\attiny85-enabled\ActuatorNode1.ino.hex
+```
+
+Reconnect the ATtiny85 outputs to the driver/MOSFET with their pulldowns
+fitted. Verify the motor remains stopped at boot and after reset. Test the
+valve only briefly (`VALVE 1 ON`, then `VALVE 1 OFF`); firmware limits an ON
+period to 1 second. Test a secured motor with a short timed command, for
+example `MOTOR 1 FORWARD 200`, followed by `MOTOR 1 OFF`. The firmware caps a
+single motor request at 2 seconds and stops outputs if the UART heartbeat is
+lost for 500 ms. Test position moves only after encoder direction and response
+have been checked; begin with a small count such as `MOVE 1 FORWARD 20`.
+Keep the physical cutoff accessible throughout testing.
 
 ## Still required before actuator testing
 
