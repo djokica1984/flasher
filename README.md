@@ -30,7 +30,8 @@ reusable Windows PowerShell scripts, see
 
 For the ESP-01S/ATtiny85 single-node actuator pair, EMQX Serverless
 MQTT/Termux command and status monitoring, initial firmware, and hardware
-safety checklist, see
+safety checklist and from-scratch recovery procedure, including the pinned
+firmware build script, see
 [docs/ESP01S_ATTINY85_ACTUATOR.md](docs/ESP01S_ATTINY85_ACTUATOR.md).
 
 ## Build

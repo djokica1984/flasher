@@ -244,6 +244,63 @@ not a substitute for a physical emergency cutoff.
 
 Use this order so each stage can be checked before adding the next:
 
+### Fresh-checkout recovery path
+
+For a complete rebuild after replacing a computer or losing a firmware build:
+
+1. Install Git and Arduino CLI 1.6.0. Use the Arduino IDE-bundled CLI if it
+   reports that version, or download the Windows x86-64 release from the
+   [official Arduino CLI 1.6.0 release](https://github.com/arduino/arduino-cli/releases/tag/v1.6.0).
+   Clone the project branch:
+
+   ```powershell
+   git clone --branch feature/esp01s-attiny85-mqtt `
+     https://github.com/djokica1984/flasher.git
+   Set-Location .\flasher
+   ```
+
+2. Create the EMQX deployment/users described in step 4 below. Cloud accounts,
+   broker users, passwords, Wi-Fi credentials, and the downloaded broker CA
+   are external configuration; they are not stored in this repository.
+3. Copy `secrets.example.h` to `secrets.h` and fill it with the new ESP MQTT
+   username/password, broker host, port, and trusted CA. Keep `secrets.h`
+   private. Copy the broker CA certificate to the Android shared-storage path
+   used in step 5.
+4. From the repository root, run the build script:
+
+   ```powershell
+   .\tools\build_esp01s_actuator.ps1
+   ```
+
+   It installs and verifies ATTinyCore 1.5.2, ESP8266 core 3.1.2, WiFiManager
+   2.0.17, and PubSubClient 2.8.0; builds the safe outputs-disabled ATtiny85
+   image and the ESP image; and writes `BUILD-INFO.txt` and `SHA256SUMS.txt`
+   under `build\esp01s-actuator`. It requires Arduino CLI 1.6.0 and a local,
+   configured `secrets.h`; that file is never included in the manifest. Use
+   `-ArduinoCli <path>` if the CLI is not at its Arduino IDE default location.
+   `-SkipDependencyInstall` is only for an environment where those exact
+   package versions are already installed. The script does not flash devices
+   or program fuses. The ESP `.bin` embeds its MQTT credentials; keep the build
+   directory private and never commit or share that binary.
+5. Flash only the safe ATtiny85 image and ESP image using the wiring and
+   bootloader procedures in steps 2 and 3. Keep the 12 V load rail disconnected.
+   The build outputs are:
+
+   ```text
+   build\esp01s-actuator\attiny85-safe\ActuatorNode1.ino.hex
+   build\esp01s-actuator\esp8266\ActuatorGateway.ino.bin
+   ```
+
+6. Reprovision the ESP Wi-Fi through `Andruino-Setup`, then run the Termux
+   checks in step 5. Do not treat successful MQTT status as proof that the
+   ATtiny85, encoder, or actuators work; use the complete commissioning checks
+   below.
+
+The optional `-BuildOutputEnabledTiny` switch creates an additional
+output-enabled ATtiny85 HEX. It is not needed to recover the safe baseline.
+Do not flash that image or connect actuator power until the hardware checks in
+step 6 have been completed.
+
 ### 1. Prepare the tools
 
 On Windows, the Arduino IDE installation used for the verified builds includes
@@ -265,6 +322,10 @@ present:
 & $arduinoCli core install esp8266:esp8266@3.1.2
 & $arduinoCli lib install "WiFiManager@2.0.17" "PubSubClient@2.8.0"
 ```
+
+The recovery script enforces Arduino CLI 1.6.0 and these exact package
+versions. If using the manual commands below, check `arduino-cli version`,
+`arduino-cli core list`, and `arduino-cli lib list` before building.
 
 The commands below assume the repository root is the current PowerShell
 directory. If you have cloned the development branch, check it out before
@@ -411,6 +472,21 @@ deployment host, port `8883`, ESP username/password, and downloaded CA PEM as
 escaped `\n` lines. Keep the phone's separate username/password and CA file in
 Termux, not in the repository. The device ID and topic format stay unchanged.
 
+After completing the broker setup and creating `secrets.h`, run
+`tools\build_esp01s_actuator.ps1` from the repository root to build both safe
+firmware images and record the selected CLI/core/library versions and hashes.
+If you created a new broker deployment, set `ANDRUINO_MQTT_HOST`,
+`ANDRUINO_MQTT_USERNAME`, and `ANDRUINO_MQTT_CA_FILE` when running the Termux
+launcher; its existing values are defaults for the currently commissioned
+deployment. For example:
+
+```sh
+ANDRUINO_MQTT_HOST='your-deployment-host' \
+ANDRUINO_MQTT_USERNAME='your-phone-user' \
+ANDRUINO_MQTT_CA_FILE="$HOME/storage/downloads/AndruinoActuator/emqxsl-ca.crt" \
+bash tools/actuator_mqtt_termux.sh --watch-status
+```
+
 ### 5. Install the Android command client and check communications
 
 In Termux, install Git and Python, clone the feature branch, create a Python
@@ -551,6 +627,11 @@ Keep the physical cutoff accessible throughout testing.
 The MQTT status path is verified, but a command/reply exchange and LWT
 delivery have not yet been tested. The ATtiny85, AS5600, and actuator hardware
 also remain untested. Keep `ACTUATOR_OUTPUTS_ENABLED` at its default `0`.
+The original bench-build Arduino CLI version and original binary checksums
+were not recorded, so this procedure reproduces the source build with pinned
+board cores and libraries but does not claim bit-for-bit identity with that
+historical binary. The new build script records the CLI version, installed
+packages, source revision, and artifact SHA-256 values for each future build.
 Before enabling outputs or connecting loads, record the motor's 12 V stall
 current and the valve's coil current, confirm the DRV8871 carrier's
 current-limit and `nSLEEP` wiring, verify the valve's inductive flyback path

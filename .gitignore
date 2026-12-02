@@ -6,3 +6,4 @@ app/.cxx/
 wrapper-temp/
 local.properties
 andruino/esp8266/ActuatorGateway/secrets.h
+andruino/attiny85/ActuatorNode1/ActuatorNode1.ino.lst

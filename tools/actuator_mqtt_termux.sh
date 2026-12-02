@@ -1,10 +1,10 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -eu
 
-export ANDRUINO_MQTT_HOST='v91c1618.ala.eu-central-1.emqxsl.com'
-export ANDRUINO_MQTT_DEVICE_ID='actuator-node-1'
-export ANDRUINO_MQTT_USERNAME='termux-phone'
-export ANDRUINO_MQTT_CA_FILE="$HOME/storage/downloads/AndruinoActuator/emqxsl-ca.crt"
+export ANDRUINO_MQTT_HOST="${ANDRUINO_MQTT_HOST:-v91c1618.ala.eu-central-1.emqxsl.com}"
+export ANDRUINO_MQTT_DEVICE_ID="${ANDRUINO_MQTT_DEVICE_ID:-actuator-node-1}"
+export ANDRUINO_MQTT_USERNAME="${ANDRUINO_MQTT_USERNAME:-termux-phone}"
+export ANDRUINO_MQTT_CA_FILE="${ANDRUINO_MQTT_CA_FILE:-$HOME/storage/downloads/AndruinoActuator/emqxsl-ca.crt}"
 
 if [ ! -r "$ANDRUINO_MQTT_CA_FILE" ]; then
   printf 'CA file not found. Run termux-setup-storage and check Downloads/AndruinoActuator.\n' >&2
