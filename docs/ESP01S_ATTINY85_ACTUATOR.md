@@ -18,8 +18,9 @@ VDD readings. The ATtiny85 is not a separately addressable network node.
 The initial ATtiny85 firmware is in
 [`ActuatorNode1.ino`](../andruino/attiny85/ActuatorNode1/ActuatorNode1.ino).
 It currently implements the local UART diagnostics and bounded actuator
-commands. The ESP gateway and Termux MQTT command client are implemented as an
-initial, not-yet-hardware-tested stage.
+commands. The ESP gateway and Termux MQTT client have passed an ESP-only
+MQTT/status bench test; the ATtiny85 pair, encoder, and actuator hardware are
+not yet tested.
 
 ## ATtiny85 pins and UART
 
@@ -526,14 +527,35 @@ lost for 500 ms. Test position moves only after encoder direction and response
 have been checked; begin with a small count such as `MOVE 1 FORWARD 20`.
 Keep the physical cutoff accessible throughout testing.
 
-## Still required before actuator testing
+## Verified bench results (2026-12-02)
 
-The firmware compiled successfully but has not been flashed or tested on
-hardware. Keep `ACTUATOR_OUTPUTS_ENABLED` at its default `0`. Before enabling
-the outputs or connecting loads, record the motor's 12 V stall current and the
-valve's coil current, confirm the DRV8871 carrier's current-limit and
-`nSLEEP` wiring, verify the valve's inductive flyback path and a MOSFET with
-specified low on-resistance at 3.3 V gate drive, and add a physical cutoff.
+- Built for `esp8266:esp8266:generic:eesz=1M`; the ESP8266EX was identified and
+  the 479,824-byte image was written to its detected 1 MB flash and hash
+  verified. The credential-bearing binary and local `secrets.h` are not
+  repository deliverables and must not be committed.
+- Provisioned the ESP's Wi-Fi through the `Andruino-Setup` WiFiManager portal.
+- The Termux watcher received retained and repeated live status payloads with
+  `"online":true`. The Android status bar showed 5G and no Wi-Fi icon,
+  consistent with the phone-to-broker status path working over cellular. The
+  ESP publishes its online status only after connecting to MQTT and
+  subscribing to its command topic.
+- The ESP-only bench status reported `actuator_ok:false`,
+  `NODE 1 ERR UART TIMEOUT`, `encoder_ok:false`, and `angle:-1`; motor and
+  valve were OFF. This is expected because the ATtiny85 and AS5600 were not
+  connected during this test.
+- `vdd_esp_mv` readings ranged from 3458 to 3519 mV using `ESP.getVcc()`.
+  This is an ADC estimate, not a calibrated measurement; verify the ESP's
+  actual VCC with a multimeter and use a regulated 3.3 V supply before adding
+  the ATtiny85, encoder, or other hardware.
+
+The MQTT status path is verified, but a command/reply exchange and LWT
+delivery have not yet been tested. The ATtiny85, AS5600, and actuator hardware
+also remain untested. Keep `ACTUATOR_OUTPUTS_ENABLED` at its default `0`.
+Before enabling outputs or connecting loads, record the motor's 12 V stall
+current and the valve's coil current, confirm the DRV8871 carrier's
+current-limit and `nSLEEP` wiring, verify the valve's inductive flyback path
+and a MOSFET with specified low on-resistance at 3.3 V gate drive, and add a
+physical cutoff.
 Confirm that the 12 V rail and regulated 3.3 V logic supply share ground but
 cannot back-feed each other. If “2S” means a two-cell battery, its voltage is
 not 3.3 V: use correctly rated regulation for the logic rail and a separately
