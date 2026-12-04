@@ -25,9 +25,11 @@ class FakeMqttPublisher:
         self,
         pending: dict[str, tuple[threading.Event, dict[str, str]]],
         fail_on_calls: dict[str, set[int]] | None = None,
+        angle_response: str = "NODE 1 ANGLE 2048",
     ) -> None:
         self.pending = pending
         self.fail_on_calls = fail_on_calls or {}
+        self.angle_response = angle_response
         self.call_counts: dict[str, int] = {}
         self.commands: list[str] = []
 
@@ -45,6 +47,7 @@ class FakeMqttPublisher:
             "PING 1": "NODE 1 PONG",
             "VERSION 1": "NODE 1 VERSION ESP01S-ATTINY85-1",
             "STATUS 1": "NODE 1 STATUS MOTOR OFF VALVE OFF",
+            "ANGLE 1": self.angle_response,
             "VALVE 1 ON": "NODE 1 VALVE ON",
             "VALVE 1 OFF": "NODE 1 VALVE OFF",
             "MOTOR 1 OFF": "NODE 1 MOTOR OFF",
@@ -109,17 +112,44 @@ class NinePointLedTestActionsTests(unittest.TestCase):
         self.assertEqual(publisher.commands.count("VALVE 1 ON"), 16)
         self.assertEqual(publisher.commands.count("MOTOR 1 FORWARD 1000"), 8)
         self.assertEqual(publisher.commands.count("MOTOR 1 REVERSE 1000"), 8)
+        self.assertEqual(publisher.commands.count("ANGLE 1"), 17)
         self.assertEqual(publisher.commands.count("MOTOR 1 OFF"), 17)
         self.assertEqual(
-            publisher.commands[4:8],
+            publisher.commands[5:10],
             [
                 "MOTOR 1 FORWARD 1000",
                 "MOTOR 1 OFF",
                 "MOTOR 1 OFF",
+                "ANGLE 1",
                 "VALVE 1 ON",
             ],
         )
         self.assertEqual(publisher.commands[-1], "STOP 1")
+        self.assertIn("Angle sample at station 0 (start):", output.getvalue())
+        self.assertIn("NODE 1 ANGLE 2048", output.getvalue())
+        self.assertIn("NINE_POINT_LED_TEST_COMPLETE: outputs OFF.", output.getvalue())
+
+    def test_unavailable_sensor_warns_but_timed_test_completes(self) -> None:
+        pending: dict[str, tuple[threading.Event, dict[str, str]]] = {}
+        publisher = FakeMqttPublisher(
+            pending, angle_response="NODE 1 ANGLE -1 I2C_ERROR"
+        )
+        output = io.StringIO()
+        errors = io.StringIO()
+
+        with patch("tools.actuator_mqtt_cli.time.sleep"):
+            with redirect_stdout(output), redirect_stderr(errors):
+                run_nine_point_led_test(
+                    publisher,
+                    "andruino/v1/actuator-node-1/cmd",
+                    1.0,
+                    pending,
+                    threading.Lock(),
+                    {},
+                )
+
+        self.assertEqual(publisher.commands.count("ANGLE 1"), 17)
+        self.assertIn("AS5600 read unavailable", errors.getvalue())
         self.assertIn("NINE_POINT_LED_TEST_COMPLETE: outputs OFF.", output.getvalue())
 
     def test_test_fails_if_final_stop_cannot_be_confirmed(self) -> None:
@@ -193,6 +223,7 @@ class NinePointLedTestActionsTests(unittest.TestCase):
                         "PING 1": "NODE 1 PONG",
                         "VERSION 1": "NODE 1 VERSION ESP01S-ATTINY85-1",
                         "STATUS 1": "NODE 1 STATUS MOTOR OFF VALVE OFF",
+                        "ANGLE 1": "NODE 1 ANGLE 2048",
                         "VALVE 1 ON": "NODE 1 VALVE ON",
                         "VALVE 1 OFF": "NODE 1 VALVE OFF",
                         "MOTOR 1 OFF": "NODE 1 MOTOR OFF",

@@ -58,6 +58,17 @@ the motor stopped when `nSLEEP` is active.
 The ESP uses GPIO0/GPIO2 for the AS5600 I2C bus, with pull-ups to 3.3 V. Verify
 that the encoder board's pull-ups are also to 3.3 V, not 5 V.
 
+| AS5600 connection | ESP-01S connection |
+|---|---|
+| VCC | Regulated 3.3 V |
+| GND | Common ground |
+| SDA | GPIO0 |
+| SCL | GPIO2 |
+
+Use 4.7 kOhm pull-ups from SDA and SCL to 3.3 V if the breakout board does not
+already provide suitable pull-ups. Do not connect I2C pull-ups to 5 V. Center
+the AS5600 magnet over the shaft and observe the sensor board's specified gap.
+
 ## Bench assembly overview
 
 Wire the system as two supply rails with one shared ground. The 12 V rail is
@@ -656,18 +667,19 @@ relative count to zero while the actuator is idle.
 
 #### Timed nine-station LED demonstration
 
-The MQTT client also provides a timed LED demonstration based on the earlier
-nine-point actuator cycle. It is **not** a position or circular-motion test:
-this ESP-01S/ATtiny85 setup has no encoder installed, so each station is a
-fixed-duration output pulse rather than an angle. Starting at the assumed
-station 0, the demonstration takes eight 1-second forward steps to stations
-1-8, pulsing the valve LED after each step. It then takes eight 1-second
-reverse steps back to station 0, again pulsing the valve LED after each step
-(16 pulses total). Each valve pulse lasts 700 ms, followed by a 1-second pause
-at the station. The motor therefore moves before the valve pulse at every
-station. The test finishes with outputs off.
+The MQTT client provides a timed LED demonstration based on the earlier
+nine-point actuator cycle. It reads the AS5600 once at the start and once
+after each timed motor step, reporting the sample alongside the station. It
+does **not** wait for a target angle or use the reading to control movement.
+Starting at assumed station 0, it takes eight 1-second forward steps to
+stations 1-8, then eight 1-second reverse steps back to station 0. At each
+station, the motor moves first, then the angle is sampled, then the valve LED
+pulses (16 pulses total). Each valve pulse lasts 700 ms, followed by a 1-second
+station pause. The test finishes with outputs off. If the sensor read fails,
+the client warns and continues the timed LED test.
 
 Use only resistor-protected LEDs on ATtiny85 pins 5/PB0, 6/PB1, and 7/PB2.
+Connect the AS5600 to the ESP-01S as shown in the wiring table above.
 Disconnect the DRV8871, MOSFET, motor, valve, and all actuator power. Start the
 status watcher in one Termux session, then run this in another:
 

@@ -175,9 +175,20 @@ def run_nine_point_led_test(
 
     print(
         "Timed LED-only demo: 9 stations, 8 forward and 8 reverse steps, "
-        "16 valve pulses. Motor moves first; no encoder/position feedback is used.",
+        "16 valve pulses. Motor moves first; angle is sampled but never used "
+        "to wait for a target.",
         flush=True,
     )
+
+    def sample_angle(point: str) -> None:
+        print(f"Angle sample at station {point}:", flush=True)
+        response = command("ANGLE 1")
+        if response.startswith("NODE 1 ANGLE -1"):
+            print(
+                f"WARNING: AS5600 read unavailable at station {point}; "
+                "the timed test will continue without position feedback.",
+                file=sys.stderr,
+            )
 
     stop_confirmed = False
     try:
@@ -190,6 +201,7 @@ def run_nine_point_led_test(
         status = command("STATUS 1")
         if "MOTOR OFF" not in status or "VALVE OFF" not in status:
             raise RuntimeError(f"Outputs were not idle before the test: {status}")
+        sample_angle("0 (start)")
 
         for action, point in nine_point_led_test_actions():
             if action == "VALVE":
@@ -214,6 +226,7 @@ def run_nine_point_led_test(
                     "MOTOR 1 OFF", "NODE 1 MOTOR OFF",
                     f"Motor output at station {point}",
                 )
+                sample_angle(point)
 
         final_status = command("STATUS 1")
         if "MOTOR OFF" not in final_status or "VALVE OFF" not in final_status:
