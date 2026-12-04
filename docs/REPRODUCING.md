@@ -6,6 +6,9 @@ This guide covers a fresh checkout through compiling and flashing firmware to:
 2. An Arduino Nano itself (ATmega328P, old bootloader).
 3. An ATtiny1614 connected to an Uno running JTAG2UPDI.
 4. An ATtiny1614 connected to a Nano running JTAG2UPDI.
+5. An ESP-01S and ATtiny85 MQTT actuator pair, including its isolated Nano-ISP
+   programming procedure and LED-only nine-station test. See
+   [ESP-01S/ATtiny85 actuator recovery](./ESP01S_ATTINY85_ACTUATOR.md).
 
 The tested phone was a Samsung SM-A556B (ARM64). Commands assume Android
 shared storage is `/storage/emulated/0/Download`, Termux is installed, and the

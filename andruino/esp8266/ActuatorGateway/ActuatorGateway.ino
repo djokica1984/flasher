@@ -31,11 +31,7 @@ PubSubClient mqtt(secureClient);
 char commandTopic[96];
 char replyTopic[96];
 char statusTopic[96];
-char asyncLine[96];
-uint8_t asyncLineLength = 0;
-bool asyncLineOverflow = false;
 uint16_t nextSequence = 1;
-uint16_t lastHeartbeatSequence = 0;
 uint32_t lastHeartbeatSentAt = 0;
 uint32_t lastHeartbeatAckAt = 0;
 uint32_t lastMqttAttemptAt = 0;
@@ -134,12 +130,6 @@ bool transactAtTiny(const char *command, char *response, size_t responseSize) {
         if (parseAtTinyResponse(line, sequence, response, responseSize)) {
           return true;
         }
-        if (lastHeartbeatSequence != 0 &&
-            parseAtTinyResponse(line, lastHeartbeatSequence,
-                                response, responseSize) &&
-            strcmp(response, "NODE 1 HEARTBEAT") == 0) {
-          lastHeartbeatAckAt = millis();
-        }
         length = 0;
       } else if (length < sizeof(line) - 1) {
         line[length++] = character;
@@ -157,36 +147,10 @@ void sendHeartbeat() {
   const uint32_t now = millis();
   if (!outputsMayBeOn || now - lastHeartbeatSentAt < HEARTBEAT_INTERVAL_MS) return;
   lastHeartbeatSentAt = now;
-  lastHeartbeatSequence = nextSequence++;
-  char frame[32];
-  const int frameLength = snprintf(frame, sizeof(frame), "@%05u HEARTBEAT\n",
-                                   lastHeartbeatSequence);
-  if (frameLength > 0 && (size_t)frameLength < sizeof(frame)) {
-    Serial.write((const uint8_t *)frame, (size_t)frameLength);
-  }
-}
-
-void serviceAtTinyResponses() {
-  while (Serial.available() > 0) {
-    const char character = (char)Serial.read();
-    if (character == '\r') continue;
-    if (character == '\n') {
-      asyncLine[asyncLineLength] = '\0';
-      char response[64];
-      if (!asyncLineOverflow && lastHeartbeatSequence != 0 &&
-          parseAtTinyResponse(asyncLine, lastHeartbeatSequence,
-                              response, sizeof(response)) &&
-          strcmp(response, "NODE 1 HEARTBEAT") == 0) {
-        lastHeartbeatAckAt = millis();
-      }
-      asyncLineLength = 0;
-      asyncLineOverflow = false;
-    } else if (asyncLineLength < sizeof(asyncLine) - 1) {
-      asyncLine[asyncLineLength++] = character;
-    } else {
-      asyncLineOverflow = true;
-    }
-    if (asyncLineOverflow && character == '\n') asyncLineLength = 0;
+  char response[64];
+  if (transactAtTiny("HEARTBEAT", response, sizeof(response)) &&
+      strcmp(response, "NODE 1 HEARTBEAT") == 0) {
+    lastHeartbeatAckAt = millis();
   }
 }
 
@@ -690,7 +654,6 @@ void setup() {
 }
 
 void loop() {
-  serviceAtTinyResponses();
   serviceMotion();
   sendHeartbeat();
 

@@ -17,10 +17,12 @@ VDD readings. The ATtiny85 is not a separately addressable network node.
 
 The initial ATtiny85 firmware is in
 [`ActuatorNode1.ino`](../andruino/attiny85/ActuatorNode1/ActuatorNode1.ino).
-It currently implements the local UART diagnostics and bounded actuator
-commands. The ESP gateway and Termux MQTT client have passed an ESP-only
-MQTT/status bench test; the ATtiny85 pair, encoder, and actuator hardware are
-not yet tested.
+It implements local UART diagnostics and bounded actuator commands. The
+default build keeps physical outputs disabled. An optional output-enabled
+build is used only for the resistor-protected LED test with real loads
+disconnected. As of 2026-12-04, the ESP/ATtiny85 pair completed the timed
+nine-point LED sequence over MQTT; the encoder and real motor/valve hardware
+have not been tested. See the verified bench record at the end of this guide.
 
 ## ATtiny85 pins and UART
 
@@ -40,10 +42,12 @@ This firmware targets the standard ATTinyCore ATtiny85 pin mapping:
 Use 9600 baud, 8-N-1, crossed TX/RX, and a common ground. The two signal wires
 provide separate TX and RX paths, but the ATtiny85 uses a software UART; the
 protocol therefore uses one outstanding request at a time rather than
-simultaneous transmissions. Each request carries a sequence number and must
-receive a matching acknowledgement. Add 100 nF decoupling close to the
-ATtiny85. Add external pulldowns to both DRV8871 inputs and the valve MOSFET
-gate so the loads remain off while the ATtiny85 is held in reset or unpowered.
+simultaneous transmissions. The ESP waits for each ATtiny85 response,
+including heartbeat acknowledgements, before beginning another UART request.
+Each request carries a sequence number and must receive a matching
+acknowledgement. Add 100 nF decoupling close to the ATtiny85. Add external
+pulldowns to both DRV8871 inputs and the valve MOSFET gate so the loads remain
+off while the ATtiny85 is held in reset or unpowered.
 
 The DRV8871 `nSLEEP` signal is not assigned an ATtiny85 GPIO because all five
 non-RESET GPIOs are used. Confirm the exact carrier-board wiring. If `nSLEEP`
@@ -143,11 +147,12 @@ existing Micronucleus upload script for this actuator firmware:
 the Digispark bootloader assumes a different clock profile and uses PB3/PB4
 for USB, which conflict with the runtime UART.
 
-For ISP, use a programmer whose target power and logic signals are verified at
-3.3 V. A standard 5 V Nano-as-ISP must not be connected directly to this
-3.3 V target. The ATtiny85 ISP signals overlap the actuator pins: PB0/MOSI,
-PB1/MISO, and PB2/SCK. Keep both 12 V load supplies disconnected during ISP
-programming, and verify that the motor driver cannot energize the motor.
+The installed system runs at 3.3 V. For ISP, either use a programmer with
+verified 3.3 V target power and logic, or program the bare ATtiny85 at 5 V
+while it is completely isolated from the ESP, AS5600, drivers, and every other
+3.3 V component. Never connect a 5 V Nano signal or supply to the assembled
+3.3 V system. The ATtiny85 ISP signals overlap the actuator pins: PB0/MOSI,
+PB1/MISO, and PB2/SCK. Keep actuator supplies disconnected throughout ISP.
 
 For a standalone ATtiny85 in an 8-pin DIP, the ISP header connections are:
 
@@ -158,13 +163,81 @@ For a standalone ATtiny85 in an 8-pin DIP, the ISP header connections are:
 | 5 / PB0 | MOSI |
 | 6 / PB1 | MISO |
 | 7 / PB2 | SCK |
-| 8 / VCC | 3.3 V target supply |
+| 8 / VCC | Verified target supply; 3.3 V in the assembled system |
 
-Use the USBasp profile below only if that specific programmer is configured
-for both 3.3 V target power and 3.3 V I/O. Disconnect the ESP and actuators
-during ISP. If using a 5 V Nano as ISP, level-shift every programmer signal
-that reaches the 3.3 V target and power the target from a regulated 3.3 V
-supply; do not connect the Nano's 5 V output directly to the target.
+### Reproducing ATtiny85 programming with a Nano ISP
+
+The verified bench used a Nano running the standard ArduinoISP sketch on
+COM6, at 19200 baud, and a bare ATtiny85 isolated from the 3.3 V system. Change
+COM6 to the port currently assigned to the Nano. Install Arduino AVR Boards
+1.8.8 if it is not already present, then upload ArduinoISP; this replaces the
+Nano's current sketch:
+
+```powershell
+& $arduinoCli core install arduino:avr@1.8.8
+.\tools\prepare_nano_isp.ps1 -Port COM6 -Processor atmega328old -ReplaceSketch
+```
+
+For a Nano with the newer bootloader, use `-Processor atmega328`. Wire the
+programmer to the standalone ATtiny85 DIP:
+
+| Nano pin | ATtiny85 DIP pin |
+|---|---|
+| D10 | 1 / RESET |
+| D11 | 5 / PB0 / MOSI |
+| D12 | 6 / PB1 / MISO |
+| D13 | 7 / PB2 / SCK |
+| GND | 4 / GND |
+| 5V | 8 / VCC, only for the isolated 5 V programming setup |
+
+Do not connect the ESP, AS5600, motor driver, MOSFET, or any 3.3 V peripheral
+while the Nano's 5 V is attached. Disconnect the actuator supply. If opening
+the Nano COM port resets it instead of leaving ArduinoISP available, install
+10 uF from the Nano's own RESET to GND (`+` to RESET); this is not the D10
+wire.
+
+First identify the chip without writing. Configure the Nano's COM port for
+19200 baud in Serial Monitor, then close Serial Monitor before running the
+uploader:
+
+```powershell
+python .\tools\arduinoisp_flash.py identify --port COM6 --baud 19200
+```
+
+Proceed only when the reported signature is `1E930B`. The ATTinyCore
+`arduinoasisp` profile and no-bootloader FQBN below set the verified fuse
+tuple `E2/D5/FF` (8 MHz internal clock, 2.7 V BOD, RESET/ISP retained). This
+erases the old Micronucleus/blink firmware; it does not install Micronucleus:
+
+```powershell
+$tinyFqbn = "ATTinyCore:avr:attinyx5:chip=85,clock=8internal,millis=enabled,TimerClockSource=default,LTO=enable,eesave=aenable,bod=2v7"
+& $arduinoCli burn-bootloader --fqbn $tinyFqbn `
+  --programmer arduinoasisp --port COM6
+```
+
+Select one image built by `tools\build_esp01s_actuator.ps1`, then flash and
+read it back for verification. The uploader erases the application area but
+does not change fuses:
+
+```powershell
+$tinyHex = ".\build\esp01s-actuator\attiny85-safe\ActuatorNode1.ino.hex"
+# For the LED-only bench instead, select:
+# $tinyHex = ".\build\esp01s-actuator\attiny85-outputs-enabled\ActuatorNode1.ino.hex"
+python .\tools\arduinoisp_flash.py flash `
+  --hex $tinyHex `
+  --port COM6 `
+  --baud 19200 `
+  --signature 1E930B `
+  --flash-size 8192 `
+  --page-size 64 `
+  --eeprom-size 512 `
+  --yes
+```
+
+Stop if identification fails or returns another signature. Do not use
+AVRDUDE's `-F` override. Power off the Nano before removing the ATtiny85 and
+reconnecting it to the ESP's 3.3 V rail. A USBasp may be used instead only if
+its target voltage and I/O level are compatible with the isolated target.
 
 The build can be tested with physical actuator outputs enabled using:
 
@@ -281,25 +354,31 @@ For a complete rebuild after replacing a computer or losing a firmware build:
    `-SkipDependencyInstall` is only for an environment where those exact
    package versions are already installed. The script does not flash devices
    or program fuses. The ESP `.bin` embeds its MQTT credentials; keep the build
-   directory private and never commit or share that binary.
-5. Flash only the safe ATtiny85 image and ESP image using the wiring and
-   bootloader procedures in steps 2 and 3. Keep the 12 V load rail disconnected.
-   The build outputs are:
+   directory private and never commit or share that binary. For the LED demo,
+   run `.\tools\build_esp01s_actuator.ps1 -BuildOutputEnabledTiny` instead;
+   this builds both ATtiny85 variants and the ESP image.
+5. Flash the selected ATtiny85 image and the ESP image using the procedures in
+   sections 2 and 3 below. For the LED-only demonstration, choose the
+   output-enabled ATtiny85 image and leave the DRV8871, MOSFET, motor, valve,
+   and all actuator power disconnected. The build outputs are:
 
    ```text
    build\esp01s-actuator\attiny85-safe\ActuatorNode1.ino.hex
+   build\esp01s-actuator\attiny85-outputs-enabled\ActuatorNode1.ino.hex
    build\esp01s-actuator\esp8266\ActuatorGateway.ino.bin
    ```
 
 6. Reprovision the ESP Wi-Fi through `Andruino-Setup`, then run the Termux
-   checks in step 5. Do not treat successful MQTT status as proof that the
-   ATtiny85, encoder, or actuators work; use the complete commissioning checks
-   below.
+   `PING`, `VERSION`, and `STATUS` checks in section 5 below. Run the nine-point
+   command only with the output-enabled image and LED-only wiring. Successful
+   MQTT status alone does not prove the ATtiny85 link, encoder, or actuators
+   work. Use the commissioning checks below.
 
 The optional `-BuildOutputEnabledTiny` switch creates an additional
 output-enabled ATtiny85 HEX. It is not needed to recover the safe baseline.
-Do not flash that image or connect actuator power until the hardware checks in
-step 6 have been completed.
+That image can energize the three output pins. Use it only with
+resistor-protected LEDs unless the hardware has passed the electrical review
+in section 6. Restore the safe image before connecting real loads.
 
 ### 1. Prepare the tools
 
@@ -511,8 +590,21 @@ test -r "$HOME/storage/downloads/AndruinoActuator/emqxsl-ca.crt"
 ```
 
 The `actuator_mqtt_termux.sh` launcher sets the EMQX host, device ID, phone
-username, and CA path. It prompts for the password without echoing or saving
-it, then passes the supplied command to the Python client:
+username, and CA path. It reads a saved password from Termux's private home
+directory, or prompts without echoing if no saved password exists. To save the
+password once, use the launcher's hidden, double-entry setup:
+
+```sh
+bash "$HOME/storage/downloads/AndruinoActuator/actuator_mqtt_termux.sh" \
+  --save-password
+```
+
+The password is stored as a mode-`600` file under
+`$HOME/.config/andruino-mqtt/`, with the directory restricted to mode `700`.
+It is not encrypted separately from Android's app-private storage; do not copy
+it to shared Downloads, the repository, or another device. Use the same Termux
+Android user account for setup and later commands. To rotate it, run
+`--save-password` again; to remove it, run `--forget-password`.
 
 ```sh
 bash tools/actuator_mqtt_termux.sh --command "PING 1"
@@ -537,7 +629,7 @@ bash tools/actuator_mqtt_termux.sh --command "READ_ENCODER 1"
 
 In a second Termux session, enter the repository, activate the same virtual
 environment there as well. Then start the persistent status watcher; the
-launcher prompts for the phone password in each session:
+launcher uses the saved password without prompting:
 
 ```sh
 cd ~/flasher
@@ -561,6 +653,51 @@ response, and millivolt readings. VDD values are estimates: compare each
 against a multimeter before using them diagnostically. Slowly turn the
 AS5600 magnet by hand and verify `ANGLE 1` changes. `RESET_ENCODER 1` sets the
 relative count to zero while the actuator is idle.
+
+#### Timed nine-station LED demonstration
+
+The MQTT client also provides a timed LED demonstration based on the earlier
+nine-point actuator cycle. It is **not** a position or circular-motion test:
+this ESP-01S/ATtiny85 setup has no encoder installed, so each station is a
+fixed-duration output pulse rather than an angle. Starting at the assumed
+station 0, the demonstration takes eight 1-second forward steps to stations
+1-8, pulsing the valve LED after each step. It then takes eight 1-second
+reverse steps back to station 0, again pulsing the valve LED after each step
+(16 pulses total). Each valve pulse lasts 700 ms, followed by a 1-second pause
+at the station. The motor therefore moves before the valve pulse at every
+station. The test finishes with outputs off.
+
+Use only resistor-protected LEDs on ATtiny85 pins 5/PB0, 6/PB1, and 7/PB2.
+Disconnect the DRV8871, MOSFET, motor, valve, and all actuator power. Start the
+status watcher in one Termux session, then run this in another:
+
+```sh
+bash tools/actuator_mqtt_termux.sh \
+  --nine-point-led-test --confirm-led-only
+```
+
+The client uses one MQTT/TLS connection, checks `STOP`, `PING`, `VERSION`, and
+an idle `STATUS` before the sequence, acknowledges every command, and requests
+`STOP 1` on completion, failure, or interruption. It retries an OFF/STOP
+command once if its acknowledgement fails; active motor/valve commands are
+never retried. If a STOP cannot be confirmed, remove system power. The explicit
+`--confirm-led-only` flag is required; it is an operator confirmation, not an
+electrical interlock.
+
+For the shared-Downloads launcher used on Android, update both client files
+from the PC repository before running the new option:
+
+```powershell
+adb push .\tools\actuator_mqtt_cli.py /sdcard/Download/AndruinoActuator/
+adb push .\tools\actuator_mqtt_termux.sh /sdcard/Download/AndruinoActuator/
+```
+
+Then run:
+
+```sh
+bash "$HOME/storage/downloads/AndruinoActuator/actuator_mqtt_termux.sh" \
+  --nine-point-led-test --confirm-led-only
+```
 
 Because the initial ATtiny85 firmware is deliberately compiled with outputs
 disabled, these should return an explicit `ACTUATORS DISABLED` error:
@@ -603,40 +740,36 @@ lost for 500 ms. Test position moves only after encoder direction and response
 have been checked; begin with a small count such as `MOVE 1 FORWARD 20`.
 Keep the physical cutoff accessible throughout testing.
 
-## Verified bench results (2026-12-02)
+## Verified bench results (2026-12-04)
 
-- Built for `esp8266:esp8266:generic:eesz=1M`; the ESP8266EX was identified and
-  the 479,824-byte image was written to its detected 1 MB flash and hash
-  verified. The credential-bearing binary and local `secrets.h` are not
-  repository deliverables and must not be committed.
-- Provisioned the ESP's Wi-Fi through the `Andruino-Setup` WiFiManager portal.
-- The Termux watcher received retained and repeated live status payloads with
-  `"online":true`. The Android status bar showed 5G and no Wi-Fi icon,
-  consistent with the phone-to-broker status path working over cellular. The
-  ESP publishes its online status only after connecting to MQTT and
-  subscribing to its command topic.
-- The ESP-only bench status reported `actuator_ok:false`,
-  `NODE 1 ERR UART TIMEOUT`, `encoder_ok:false`, and `angle:-1`; motor and
-  valve were OFF. This is expected because the ATtiny85 and AS5600 were not
-  connected during this test.
-- `vdd_esp_mv` readings ranged from 3458 to 3519 mV using `ESP.getVcc()`.
-  This is an ADC estimate, not a calibrated measurement; verify the ESP's
-  actual VCC with a multimeter and use a regulated 3.3 V supply before adding
-  the ATtiny85, encoder, or other hardware.
+- The ESP-01S image was built for `esp8266:esp8266:generic:eesz=1M`; its
+  479,536-byte binary was written and verified. The safe ATtiny85 firmware is
+  4,474 bytes; the output-enabled LED-test firmware is 4,732 bytes. The target
+  signature was `1E930B`, and the fuse tuple was `E2/D5/FF` (8 MHz internal,
+  2.7 V BOD, RESET/ISP retained). Credential-bearing ESP binaries and
+  `secrets.h` are local-only and must never be committed.
+- The ESP Wi-Fi was provisioned through the `Andruino-Setup` WiFiManager
+  portal. Termux successfully sent MQTT `PING`, `STATUS`, and the full timed
+  nine-station LED demonstration to node 1. The cycle completed all eight
+  forward and eight reverse motor steps and 16 valve pulses with command
+  acknowledgements; final `STOP` and `STATUS` confirmed motor and valve OFF.
+- The user confirmed that only resistor-protected LEDs were connected and real
+  loads and actuator power were disconnected. The remote test log confirms
+  command/response behavior, but no visual observation of LED illumination
+  was made remotely.
+- The sequence is timed, not position-controlled. No AS5600 encoder was
+  connected; `ANGLE -1` is expected. The test does not verify physical motor
+  motion, valve operation, angle accuracy, or position control.
+- The Termux launcher was tested with saved-password reuse, mismatch rejection,
+  and removal. The real MQTT password was entered locally and is stored only
+  in Termux's private app storage; it is not part of this repository.
 
-The MQTT status path is verified, but a command/reply exchange and LWT
-delivery have not yet been tested. The ATtiny85, AS5600, and actuator hardware
-also remain untested. Keep `ACTUATOR_OUTPUTS_ENABLED` at its default `0`.
-The original bench-build Arduino CLI version and original binary checksums
-were not recorded, so this procedure reproduces the source build with pinned
-board cores and libraries but does not claim bit-for-bit identity with that
-historical binary. The new build script records the CLI version, installed
-packages, source revision, and artifact SHA-256 values for each future build.
-Before enabling outputs or connecting loads, record the motor's 12 V stall
-current and the valve's coil current, confirm the DRV8871 carrier's
-current-limit and `nSLEEP` wiring, verify the valve's inductive flyback path
-and a MOSFET with specified low on-resistance at 3.3 V gate drive, and add a
-physical cutoff.
+The reproducible build script records the CLI version, installed packages,
+source revision, and artifact SHA-256 values for each build. Before connecting
+real loads, record the motor's 12 V stall current and the valve's coil current,
+confirm the DRV8871 carrier's current-limit and `nSLEEP` wiring, verify the
+valve's inductive flyback path and a MOSFET with specified low on-resistance at
+3.3 V gate drive, and add a physical cutoff.
 Confirm that the 12 V rail and regulated 3.3 V logic supply share ground but
 cannot back-feed each other. If “2S” means a two-cell battery, its voltage is
 not 3.3 V: use correctly rated regulation for the logic rail and a separately
