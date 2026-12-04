@@ -21,8 +21,10 @@ It implements local UART diagnostics and bounded actuator commands. The
 default build keeps physical outputs disabled. An optional output-enabled
 build is used only for the resistor-protected LED test with real loads
 disconnected. As of 2026-12-04, the ESP/ATtiny85 pair completed the timed
-nine-point LED sequence over MQTT; the encoder and real motor/valve hardware
-have not been tested. See the verified bench record at the end of this guide.
+nine-point LED sequence over MQTT. The AS5600 I2C readout was also verified by
+manually rotating its magnet; motor-driven position control and real
+motor/valve hardware have not been tested. See the verified bench record at
+the end of this guide.
 
 ## ATtiny85 pins and UART
 
@@ -769,9 +771,15 @@ Keep the physical cutoff accessible throughout testing.
   loads and actuator power were disconnected. The remote test log confirms
   command/response behavior, but no visual observation of LED illumination
   was made remotely.
-- The sequence is timed, not position-controlled. No AS5600 encoder was
-  connected; `ANGLE -1` is expected. The test does not verify physical motor
-  motion, valve operation, angle accuracy, or position control.
+- The initial LED cycle was timed, not position-controlled, and had no AS5600
+  connected; `ANGLE -1` was expected. In a subsequent run, the AS5600 was
+  connected at 3.3 V with SDA on ESP GPIO0, SCL on GPIO2, and 10 kOhm pull-ups
+  to 3.3 V. `ANGLE 1` returned numeric values. While manually rotating the
+  magnet during the LED sequence, the samples changed and crossed the raw
+  angle wrap (for example, 3494 followed by 252). This verifies I2C readout and
+  wraparound reporting. Because the motor was represented by LEDs, the
+  readings were not correlated with motor movement or stations; this does not
+  verify calibrated angle accuracy, physical motion, or position control.
 - The Termux launcher was tested with saved-password reuse, mismatch rejection,
   and removal. The real MQTT password was entered locally and is stored only
   in Termux's private app storage; it is not part of this repository.
