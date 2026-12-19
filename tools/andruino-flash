@@ -7,7 +7,7 @@ request_id="cli-$(date +%s)-$$-$RANDOM"
 result_dir="${ANDRUINO_RESULT_DIR:-/storage/emulated/0/Download/AndruinoFlash}"
 result_file="$result_dir/$request_id.log"
 sketch_root="${ANDRUINO_SKETCH_ROOT:-/storage/emulated/0/Download/andruino}"
-usage="Usage: andruino-flash startup [--usb-device PATH] [--mode COMM|FLASH] | devices | serial --usb-device PATH [--baud RATE] COMMAND... | bus --usb-device PATH VDD MASTER|[1-7] | PING|STATUS|VERSION NODE | MOVE NODE FORWARD|REVERSE 1..2048 | BLINK NODE 50..60000 | SELECT NODE | DISCOVER | MODE COMM|FLASH | UPDI ENABLE|DISABLE NODE | voltages --usb-device PATH | build [--platform uno|nano|attiny1614] [SKETCH_DIR_OR_INO...] | flash-sketch [--strict-master] [--platform uno|nano|attiny1614] [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--yes] [--node 1..7] [--usb-device PATH] SKETCH_DIR_OR_INO | flash-platform [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--yes] [--node 1..7] [--usb-device PATH] uno|nano|attiny1614 HEX | signature [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--usb-device PATH] | flash [--usb-device PATH] HEX | run [--usb-device PATH] -- AVRDUDE_OPTIONS..."
+usage="Usage: andruino-flash startup [--usb-device PATH] [--mode COMM|FLASH] | devices | serial [--usb-device PATH] [--baud RATE] COMMAND... | bus [--usb-device PATH] VDD MASTER|[1-7] | PING|STATUS|VERSION NODE | MOVE NODE FORWARD|REVERSE 1..2048 | BLINK NODE 50..60000 | SELECT NODE | DISCOVER | MODE COMM|FLASH | UPDI ENABLE|DISABLE NODE | voltages [--usb-device PATH] | build [--platform uno|nano|attiny1614] [SKETCH_DIR_OR_INO...] | flash-sketch [--strict-master|--experimental-external-hv] [--platform uno|nano|attiny1614] [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--yes] [--node 1..7] [--usb-device PATH] SKETCH_DIR_OR_INO | flash-platform [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--yes] [--node 1..7] [--usb-device PATH] uno|nano|attiny1614 HEX | signature [--programmer avrdude|arduinoisp] [--isp-baud RATE] [--usb-device PATH] | flash [--usb-device PATH] HEX | run [--usb-device PATH] -- AVRDUDE_OPTIONS..."
 usb_device_path=""
 service_action="run"
 avrdude_args=()
@@ -157,6 +157,36 @@ build_strict_master_sketch() {
     builder="$sketch_dir/build-strict-master.sh"
     if [[ ! -f "$builder" ]]; then
         echo "Strict master builder is missing: $builder" >&2
+        return 2
+    fi
+    if ! command -v proot-distro >/dev/null 2>&1; then
+        echo "proot-distro is not installed in Termux" >&2
+        return 1
+    fi
+    output_hex="$sketch_dir/jtag2updi.ino.hex"
+    proot-distro login ubuntu -- bash "$builder" "$sketch_dir" "$output_hex"
+}
+
+build_external_hv_sketch() {
+    local sketch="$1"
+    local platform="$2"
+    local sketch_dir builder output_hex
+    if [[ "$(basename -- "$sketch")" != "jtag2updi.ino" ]]; then
+        echo "--experimental-external-hv requires the jtag2updi.ino entry point" >&2
+        return 2
+    fi
+    sketch_dir="$(cd -- "$(dirname -- "$sketch")" && pwd -P)"
+    if [[ "$(basename -- "$sketch_dir")" != "uno-jtag2updi-external-hv" ]]; then
+        echo "--experimental-external-hv only builds the isolated external-HV source directory" >&2
+        return 2
+    fi
+    if [[ "$platform" != "nano" ]]; then
+        echo "--experimental-external-hv currently supports only the Nano platform" >&2
+        return 2
+    fi
+    builder="$sketch_dir/build-external-hv-master.sh"
+    if [[ ! -f "$builder" ]]; then
+        echo "External-HV Nano builder is missing: $builder" >&2
         return 2
     fi
     if ! command -v proot-distro >/dev/null 2>&1; then
@@ -395,7 +425,8 @@ startup_system() {
 flash_platform() {
     local platform="$1"
     local firmware="$2"
-    local expected_hash legacy_hash combined_hash response_fix_hash move_match_hash response_buffer_hash move_limit_hash single_node_mask_hash actual_hash
+    local allow_experimental_external_hv="${3:-0}"
+    local expected_hash legacy_hash combined_hash response_fix_hash move_match_hash response_buffer_hash move_limit_hash single_node_mask_hash external_hv_hash actual_hash
     if [[ ! -f "$firmware" ]]; then
         echo "Firmware file does not exist: $firmware" >&2
         return 2
@@ -403,6 +434,12 @@ flash_platform() {
     if [[ "$firmware" != *.hex ]]; then
         echo "flash-platform requires an Intel HEX file (*.hex), not: $firmware" >&2
         echo "Use flash-sketch to build and flash a sketch, or pass the generated .ino.hex file." >&2
+        return 2
+    fi
+    if [[ "$allow_experimental_external_hv" -eq 1 &&
+          ( "$platform" != "nano" ||
+            "$firmware" != */uno-jtag2updi-external-hv/jtag2updi.ino.hex ) ]]; then
+        echo "Experimental external-HV flashing is restricted to its Nano build output." >&2
         return 2
     fi
     if [[ "$platform" == "nano" && "$firmware" == *jtag2updi* ]]; then
@@ -414,25 +451,44 @@ flash_platform() {
         response_buffer_hash="be483da1637665e04e9f4c629ec77b2f0414f53f0db446626502424a07fd115a"
         move_limit_hash="51d5f37578906325b87da1a9f403047fb7ba48184eddee44a184a92d29d383fd"
         single_node_mask_hash="3bddff4fe753bf92e351282fb8fe86eb13e6ecbdaec13fb0812f5fa9506f8a86"
-        if ! command -v sha256sum >/dev/null 2>&1; then
-            echo "sha256sum is required to verify the approved Nano JTAG2UPDI image." >&2
-            return 1
-        fi
-        if ! actual_hash="$(sha256sum -- "$firmware" | awk '{print $1}')"; then
-            echo "Could not verify Nano JTAG2UPDI firmware: $firmware" >&2
-            return 1
-        fi
-        if [[ "$actual_hash" != "$expected_hash" &&
-              "$actual_hash" != "$legacy_hash" &&
-              "$actual_hash" != "$combined_hash" &&
-              "$actual_hash" != "$response_fix_hash" &&
-              "$actual_hash" != "$move_match_hash" &&
-              "$actual_hash" != "$response_buffer_hash" &&
-              "$actual_hash" != "$move_limit_hash" &&
-              "$actual_hash" != "$single_node_mask_hash" ]]; then
-            echo "Refusing unverified Nano JTAG2UPDI image; use an approved strict-source build." >&2
-            echo "Approved SHA-256 values: $legacy_hash, $expected_hash, $combined_hash, $response_fix_hash, $move_match_hash, $response_buffer_hash, $move_limit_hash, and $single_node_mask_hash" >&2
-            return 2
+        external_hv_hash="04399a9e96b05e243baec975f73644705e7c1dfcc8d2ef38b65e4f830753666c"
+        if [[ "$allow_experimental_external_hv" -eq 1 ]]; then
+            if ! command -v sha256sum >/dev/null 2>&1; then
+                echo "sha256sum is required to identify the experimental Nano JTAG2UPDI image." >&2
+                return 1
+            fi
+            if ! actual_hash="$(sha256sum -- "$firmware" | awk '{print $1}')"; then
+                echo "Could not identify experimental Nano JTAG2UPDI firmware: $firmware" >&2
+                return 1
+            fi
+            if [[ "$actual_hash" != "$external_hv_hash" ]]; then
+                echo "Refusing unexpected external-HV Nano image." >&2
+                echo "Expected SHA-256: $external_hv_hash" >&2
+                echo "Actual SHA-256:   $actual_hash" >&2
+                return 2
+            fi
+            echo "WARNING: flashing hardware-unverified external-HV Nano firmware (SHA-256 $actual_hash)." >&2
+        else
+            if ! command -v sha256sum >/dev/null 2>&1; then
+                echo "sha256sum is required to verify the approved Nano JTAG2UPDI image." >&2
+                return 1
+            fi
+            if ! actual_hash="$(sha256sum -- "$firmware" | awk '{print $1}')"; then
+                echo "Could not verify Nano JTAG2UPDI firmware: $firmware" >&2
+                return 1
+            fi
+            if [[ "$actual_hash" != "$expected_hash" &&
+                  "$actual_hash" != "$legacy_hash" &&
+                  "$actual_hash" != "$combined_hash" &&
+                  "$actual_hash" != "$response_fix_hash" &&
+                  "$actual_hash" != "$move_match_hash" &&
+                  "$actual_hash" != "$response_buffer_hash" &&
+                  "$actual_hash" != "$move_limit_hash" &&
+                  "$actual_hash" != "$single_node_mask_hash" ]]; then
+                echo "Refusing unverified Nano JTAG2UPDI image; use an approved strict-source build." >&2
+                echo "Approved SHA-256 values: $legacy_hash, $expected_hash, $combined_hash, $response_fix_hash, $move_match_hash, $response_buffer_hash, $move_limit_hash, and $single_node_mask_hash" >&2
+                return 2
+            fi
         fi
     fi
     if [[ "$platform" == "uno" && "$firmware" == *"/attiny1614/"* ]]; then
@@ -511,22 +567,35 @@ case "$action" in
         ;;
     voltages)
         shift
-        if [[ "$#" -ne 2 || "$1" != "--usb-device" || -z "$2" ]]; then
+        if [[ "${1:-}" == "--usb-device" ]]; then
+            if [[ "$#" -lt 2 || -z "$2" ]]; then
+                echo "--usb-device requires an Android USB device path" >&2
+                exit 2
+            fi
+            usb_device_path="$2"
+            shift 2
+        fi
+        if [[ "$#" -ne 0 ]]; then
             echo "$usage" >&2
             exit 2
         fi
-        usb_device_path="$2"
         run_voltage_scan
         exit $?
         ;;
     bus)
         shift
-        if [[ "${1:-}" != "--usb-device" || "$#" -lt 3 || -z "$2" ]]; then
+        if [[ "${1:-}" == "--usb-device" ]]; then
+            if [[ "$#" -lt 2 || -z "$2" ]]; then
+                echo "--usb-device requires an Android USB device path" >&2
+                exit 2
+            fi
+            usb_device_path="$2"
+            shift 2
+        fi
+        if [[ "$#" -lt 1 ]]; then
             echo "$usage" >&2
             exit 2
         fi
-        usb_device_path="$2"
-        shift 2
         bus_command="$(printf '%s' "$*" | tr '[:lower:]' '[:upper:]')"
         if [[ ! "$bus_command" =~ ^(PING|STATUS|VERSION|STOP|READ_ENCODER|RESET_ENCODER|MOTION_STATUS|ANGLE)[[:space:]]+[1-7]$ &&
               ! "$bus_command" =~ ^VDD[[:space:]]+(MASTER|[1-7])$ &&
@@ -550,12 +619,18 @@ case "$action" in
         ;;
     serial)
         shift
-        if [[ "${1:-}" != "--usb-device" || "$#" -lt 3 || -z "$2" ]]; then
+        if [[ "${1:-}" == "--usb-device" ]]; then
+            if [[ "$#" -lt 2 || -z "$2" ]]; then
+                echo "--usb-device requires an Android USB device path" >&2
+                exit 2
+            fi
+            usb_device_path="$2"
+            shift 2
+        fi
+        if [[ "$#" -lt 1 ]]; then
             echo "$usage" >&2
             exit 2
         fi
-        usb_device_path="$2"
-        shift 2
         while [[ "$#" -gt 1 ]]; do
             case "$1" in
                 --baud)
@@ -646,11 +721,16 @@ case "$action" in
         requested_platform=""
         requested_node=""
         strict_master=0
+        experimental_external_hv=0
         sketch=""
         while [[ "$#" -gt 0 ]]; do
             case "$1" in
                 --strict-master)
                     strict_master=1
+                    shift
+                    ;;
+                --experimental-external-hv)
+                    experimental_external_hv=1
                     shift
                     ;;
                 --programmer)
@@ -734,7 +814,17 @@ case "$action" in
             echo "--node can only be used when flashing an ATtiny1614 sketch" >&2
             exit 2
         fi
-        if [[ "$strict_master" -eq 1 ]]; then
+        if [[ "$strict_master" -eq 1 && "$experimental_external_hv" -eq 1 ]]; then
+            echo "Choose either --strict-master or --experimental-external-hv, not both." >&2
+            exit 2
+        elif [[ "$experimental_external_hv" -eq 1 ]]; then
+            external_sketch="$sketch"
+            if [[ -d "$sketch" ]]; then
+                external_sketch="$sketch_dir/jtag2updi.ino"
+            fi
+            build_external_hv_sketch "$external_sketch" "$platform"
+            flash_platform "$platform" "$sketch_dir/jtag2updi.ino.hex" 1
+        elif [[ "$strict_master" -eq 1 ]]; then
             strict_sketch="$sketch"
             if [[ -d "$sketch" ]]; then
                 strict_sketch="$sketch_dir/jtag2updi.ino"

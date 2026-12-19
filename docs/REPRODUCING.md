@@ -370,7 +370,15 @@ USB_DEVICE path=/dev/bus/usb/001/008 VID=1a86 PID=7523 ...
 USB_DEVICE path=/dev/bus/usb/001/009 VID=1a86 PID=7523 ...
 ```
 
-Record the current paths in shell variables; refresh them after reconnecting:
+The paths are temporary and can change after reconnecting. Commands can omit
+`--usb-device` when exactly one supported serial adapter is connected; the app
+selects that adapter from the current device list. If a previously saved path
+is supplied but is stale, the app reselects the sole supported adapter and
+reports the replacement. With multiple supported adapters connected, selection
+remains explicit: run `andruino-flash devices` and pass the current path.
+
+When both adapters are connected, record their current paths in shell
+variables:
 
 ```sh
 UNO_USB=/dev/bus/usb/001/008

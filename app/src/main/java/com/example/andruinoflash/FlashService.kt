@@ -19,6 +19,7 @@ import android.os.IBinder
 import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
+import com.hoho.android.usbserial.driver.UsbSerialDriver
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
 import java.io.ByteArrayOutputStream
@@ -174,6 +175,55 @@ class FlashService : Service() {
         reporter.info("RESULT success")
     }
 
+    private fun selectUsbSerialDriver(
+        reporter: RunReporter,
+        usbManager: UsbManager,
+        requestedDeviceName: String?
+    ): UsbSerialDriver {
+        val drivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager)
+        if (drivers.isEmpty()) {
+            throw IOException("No supported USB serial adapter is connected")
+        }
+
+        if (requestedDeviceName != null) {
+            drivers.firstOrNull { it.device.deviceName == requestedDeviceName }?.let {
+                return it
+            }
+            if (drivers.size == 1) {
+                val selected = drivers.single()
+                reporter.info(
+                    "USB_DEVICE_RESELECTED requested=$requestedDeviceName " +
+                        "path=${selected.device.deviceName} " +
+                        "VID=${selected.device.vendorId.toString(16)} " +
+                        "PID=${selected.device.productId.toString(16)}"
+                )
+                return selected
+            }
+            val paths = drivers.joinToString { it.device.deviceName }
+            throw IOException(
+                "USB serial device '$requestedDeviceName' is no longer connected or unsupported. " +
+                    "Multiple supported adapters are connected ($paths); run " +
+                    "'andruino-flash devices' and specify a current --usb-device PATH."
+            )
+        }
+
+        if (drivers.size > 1) {
+            val paths = drivers.joinToString { it.device.deviceName }
+            throw IOException(
+                "Multiple USB serial adapters are connected ($paths). " +
+                    "Specify one with --usb-device or run 'andruino-flash devices'."
+            )
+        }
+
+        return drivers.single().also { selected ->
+            reporter.info(
+                "USB_DEVICE_AUTO_SELECTED path=${selected.device.deviceName} " +
+                    "VID=${selected.device.vendorId.toString(16)} " +
+                    "PID=${selected.device.productId.toString(16)}"
+            )
+        }
+    }
+
     private fun runBusCommand(
         reporter: RunReporter,
         command: String,
@@ -185,26 +235,7 @@ class FlashService : Service() {
             )
         }
         val usbManager = getSystemService(USB_SERVICE) as UsbManager
-        val drivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager)
-        if (drivers.isEmpty()) {
-            throw IOException("No supported USB serial adapter is connected")
-        }
-        val driver = if (requestedDeviceName != null) {
-            drivers.firstOrNull { it.device.deviceName == requestedDeviceName }
-                ?: throw IOException(
-                    "USB serial device '$requestedDeviceName' is not connected or is unsupported. " +
-                        "Run 'andruino-flash devices' to list supported devices."
-                )
-        } else {
-            if (drivers.size > 1) {
-                val paths = drivers.joinToString { it.device.deviceName }
-                throw IOException(
-                    "Multiple USB serial adapters are connected ($paths). " +
-                        "Specify one with --usb-device or run 'andruino-flash devices'."
-                )
-            }
-            drivers.single()
-        }
+        val driver = selectUsbSerialDriver(reporter, usbManager, requestedDeviceName)
         val device = driver.device
         obtainUsbPermission(usbManager, device)
         val connection = usbManager.openDevice(device)
@@ -276,26 +307,7 @@ class FlashService : Service() {
         }
 
         val usbManager = getSystemService(USB_SERVICE) as UsbManager
-        val drivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager)
-        if (drivers.isEmpty()) {
-            throw IOException("No supported USB serial adapter is connected")
-        }
-        val driver = if (requestedDeviceName != null) {
-            drivers.firstOrNull { it.device.deviceName == requestedDeviceName }
-                ?: throw IOException(
-                    "USB serial device '$requestedDeviceName' is not connected or unsupported. " +
-                        "Run 'andruino-flash devices' to list supported devices."
-                )
-        } else {
-            if (drivers.size > 1) {
-                val paths = drivers.joinToString { it.device.deviceName }
-                throw IOException(
-                    "Multiple USB serial adapters are connected ($paths). " +
-                        "Specify one with --usb-device."
-                )
-            }
-            drivers.single()
-        }
+        val driver = selectUsbSerialDriver(reporter, usbManager, requestedDeviceName)
 
         val device = driver.device
         obtainUsbPermission(usbManager, device)
@@ -595,26 +607,7 @@ class FlashService : Service() {
         }
 
         val usbManager = getSystemService(USB_SERVICE) as UsbManager
-        val drivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager)
-        if (drivers.isEmpty()) {
-            throw IOException("No supported USB serial adapter is connected")
-        }
-        val driver = if (requestedDeviceName != null) {
-            drivers.firstOrNull { it.device.deviceName == requestedDeviceName }
-                ?: throw IOException(
-                    "USB serial device '$requestedDeviceName' is not connected or unsupported. " +
-                        "Run 'andruino-flash devices' to list supported devices."
-                )
-        } else {
-            if (drivers.size > 1) {
-                val paths = drivers.joinToString { it.device.deviceName }
-                throw IOException(
-                    "Multiple USB serial adapters are connected ($paths). " +
-                        "Specify the programmer with --usb-device."
-                )
-            }
-            drivers.single()
-        }
+        val driver = selectUsbSerialDriver(reporter, usbManager, requestedDeviceName)
         val device = driver.device
         obtainUsbPermission(usbManager, device)
         val connection = usbManager.openDevice(device)
@@ -707,26 +700,7 @@ class FlashService : Service() {
     ) {
         val requestId = reporter.requestId
         val usbManager = getSystemService(USB_SERVICE) as UsbManager
-        val drivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager)
-        if (drivers.isEmpty()) {
-            throw IOException("No supported USB serial adapter is connected")
-        }
-        val driver = if (requestedDeviceName != null) {
-            drivers.firstOrNull { it.device.deviceName == requestedDeviceName }
-                ?: throw IOException(
-                    "USB serial device '$requestedDeviceName' is not connected or is unsupported. " +
-                        "Run 'andruino-flash devices' to list supported devices."
-                )
-        } else {
-            if (drivers.size > 1) {
-                val paths = drivers.joinToString { it.device.deviceName }
-                throw IOException(
-                    "Multiple USB serial adapters are connected ($paths). " +
-                        "Specify one with --usb-device or run 'andruino-flash devices'."
-                )
-            }
-            drivers.single()
-        }
+        val driver = selectUsbSerialDriver(reporter, usbManager, requestedDeviceName)
         val device = driver.device
         val baudRateArgument = findOptionValue(avrdudeArgs, "-b")
         val baudRate = baudRateArgument?.toIntOrNull() ?: if (baudRateArgument == null) {
