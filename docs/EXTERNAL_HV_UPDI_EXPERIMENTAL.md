@@ -69,6 +69,11 @@ operation, current limiting, shared ground, and safe target-power switching.
 
 ## Nano switch/sense bench checkpoint (2026-12-19)
 
+Later readings and user workflow preferences are recorded in
+[`NANO_SWITCH_BENCH_HANDOFF.md`](./NANO_SWITCH_BENCH_HANDOFF.md). The wiring
+description below is historical; the user later changed the 1 kOhm wiring, so
+do not assume it still describes the breadboard.
+
 The serial `@SET` results below came from the separate `NanoPinLoopback`
 sketch, not the experimental external-HV firmware. `@SET` drives the Nano pin
 to the requested raw logic level and reports the ADC inputs; it does not enable
