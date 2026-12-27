@@ -13,6 +13,7 @@
 #include "UPDI_hi_lvl.h"
 #include "dbg.h"
 #include "control_bus.h"
+#include "sys.h"
 
 // *** Writeable Parameter Values ***
 uint8_t JTAG2::PARAM_EMU_MODE_VAL;
@@ -65,10 +66,34 @@ bool JTAG2::receive() {
   if (packet.size_word[0] > sizeof(packet.body)) return false;
   if (JICE_io::get() != TOKEN) return false;
   crc = CRC::next(TOKEN, crc);
+  bool descriptorCandidate = false;
   for (uint16_t i = 0; i < packet.size_word[0]; i++) {
     crc = CRC::next(packet.body[i] = JICE_io::get(), crc);
+    if (i == 0 && packet.body[0] == CMND_SET_DEVICE_DESCRIPTOR) {
+      descriptorCandidate = true;
+      ControlBus::setRecoveryDescriptorStage(1);
+    }
   }
-  if ((uint16_t)(JICE_io::get() | (JICE_io::get() << 8)) != crc) return false;
+  if (descriptorCandidate) ControlBus::setRecoveryDescriptorStage(2);
+  const uint8_t crcLow = JICE_io::get();
+  const uint8_t crcHigh = JICE_io::get();
+  const uint16_t receivedCrc = (uint16_t)(crcLow | (crcHigh << 8));
+  if (descriptorCandidate) {
+    if (receivedCrc != crc) {
+      ControlBus::setRecoveryDescriptorCrc(crc, receivedCrc);
+      ControlBus::persistRecoveryDescriptorDiagnostics();
+      return false;
+    }
+    ControlBus::setRecoveryDescriptorStage(3);
+    ControlBus::persistRecoveryDescriptorStage();
+  } else if (receivedCrc != crc) {
+    return false;
+  }
+  if (descriptorCandidate) {
+    ControlBus::setRecoveryDescriptorStage(4);
+    ControlBus::persistRecoveryDescriptorStage();
+    ControlBus::persistRecoveryDescriptorCommand(packet.body[0], false);
+  }
   return true;
 }
 
@@ -374,6 +399,11 @@ void JTAG2::go() {
             return;
         }
       }
+      #ifdef EXTERNAL_POWER_ON_DEFAULT
+      if (mem_type == MTYPE_FUSE_BITS || mem_type == MTYPE_LOCK_BITS) {
+        SYS::externalHVMarkFuseWrite();
+      }
+      #endif
       set_status(RSP_OK);
     }
   }

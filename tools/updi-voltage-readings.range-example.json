@@ -1,0 +1,8 @@
+{
+  "captured_at": "2026-12-27 09:50:36-09:51:20 UTC; HV off",
+  "readings": [
+    {"channel": "A6", "label": "VDD", "adc": [1020, 1020, 1020, 1020, 1020]},
+    {"channel": "A7", "label": "UPDI high", "adc": [300, 300, 300, 300, 300]},
+    {"channel": "A7", "label": "UPDI low", "adc": [1, 2, 1, 2, 2]}
+  ]
+}

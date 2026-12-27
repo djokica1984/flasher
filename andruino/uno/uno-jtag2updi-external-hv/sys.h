@@ -14,6 +14,12 @@
 #include <string.h>
 #include <stdio.h> // for size_t
 #include "parts.h"
+#ifdef EXTERNAL_HV_CHIP_ERASE
+#include "hv_chip_erase.h"
+#endif
+#ifdef EXTERNAL_POWER_ON_DEFAULT
+#include "hv_power_policy.h"
+#endif
 
 //Disable the response signature during burst writes to permit faster writes
 #define NO_ACK_WRITE
@@ -24,7 +30,7 @@
 // Potential enhancement - if this is set, while waiting for message from host, ALSO count transitions on the RX pin
 // If we see a bunch of transitions, but no received characters, we know the host is using the wrong baud rate, and
 // so, switch back to 19200 baud.
-//#define DISABLE_HOST_TIMEOUT
+#define DISABLE_HOST_TIMEOUT
 
 // Disable the timeout waiting for response from target. Probably not necessary to set. With this disabled, if the target is expected to respond
 // but does not, jtag2updi will get stuck waiting for it.
@@ -471,32 +477,32 @@
   #endif
 
   #ifndef EXTERNAL_HV_PORT
-    #define EXTERNAL_HV_PORT B
+    #define EXTERNAL_HV_PORT D
   #endif
   #ifndef EXTERNAL_HV_PIN
-    #define EXTERNAL_HV_PIN 0
+    #define EXTERNAL_HV_PIN 3
   #endif
   #ifndef EXTERNAL_DATA_PORT
-    #define EXTERNAL_DATA_PORT B
+    #define EXTERNAL_DATA_PORT D
   #endif
   #ifndef EXTERNAL_DATA_PIN
-    #define EXTERNAL_DATA_PIN 1
+    #define EXTERNAL_DATA_PIN 2
   #endif
   #ifndef EXTERNAL_POWER_PORT
-    #define EXTERNAL_POWER_PORT B
+    #define EXTERNAL_POWER_PORT D
   #endif
   #ifndef EXTERNAL_POWER_PIN
-    #define EXTERNAL_POWER_PIN 2
+    #define EXTERNAL_POWER_PIN 7
   #endif
 
   #ifndef EXTERNAL_HV_ACTIVE_HIGH
     #define EXTERNAL_HV_ACTIVE_HIGH 1
   #endif
   #ifndef EXTERNAL_DATA_ACTIVE_HIGH
-    #define EXTERNAL_DATA_ACTIVE_HIGH 1
+    #define EXTERNAL_DATA_ACTIVE_HIGH 0
   #endif
   #ifndef EXTERNAL_POWER_ACTIVE_HIGH
-    #define EXTERNAL_POWER_ACTIVE_HIGH 1
+    #define EXTERNAL_POWER_ACTIVE_HIGH 0
   #endif
   #ifndef EXTERNAL_SWITCH_ACTIVE_HIGH
     #define EXTERNAL_SWITCH_ACTIVE_HIGH 0
@@ -534,8 +540,31 @@ namespace SYS {
   void clearVerLED(void);
   #ifdef EXTERNAL_HV_RECOVERY
   void externalHVInit(void);
-  void externalHVStart(void);
+  void externalHVArm(void);
+  void externalHVDisarm(void);
+  void externalHVEnterManual(void);
+  void externalHVManualOutput(bool enabled);
+  bool externalHVIsArmed(void);
+  void externalHVStart(bool powerCycle);
   void externalHVDisconnect(void);
+  void externalHVFinish(void);
+  #ifdef EXTERNAL_UPDI_A7_SENSE
+  bool externalHVA7Pulse(uint16_t &powerOff, uint16_t &beforeHv,
+                         uint16_t &duringHv, uint16_t &afterHv
+                         #ifdef EXTERNAL_UPDI_A7_RELEASE
+                         , uint16_t &afterRelease
+                         #endif
+                         );
+  #endif
+  #ifdef EXTERNAL_POWER_ON_DEFAULT
+  void externalHVMarkFuseWrite(void);
+  #endif
+  #ifdef EXTERNAL_HV_CHIP_ERASE
+  HvChipErase::Result externalHVErase(void);
+  #ifdef EXTERNAL_HV_FORCE_ERASE
+  HvChipErase::Result externalHVForceErase(void);
+  #endif
+  #endif
   #endif
 }
 

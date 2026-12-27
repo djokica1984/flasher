@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Experimental, non-actuating UART node preflight; not hardware validated."""
+
+import argparse
+import re
+import runpy
+import sys
+from pathlib import Path
+
+uploader = runpy.run_path(str(Path(__file__).with_name("andruino-uart-upload")))
+exchange = uploader["exchange"]
+frame = uploader["frame"]
+VERSION = "ATTINY1614-DRV8871-AS5600-1"
+
+
+def check_bootloader(node, usb):
+    response = frame(node, "I", usb)
+    if response not in (f"B{node} OK I V", f"B{node} OK I I"):
+        raise RuntimeError(f"node {node}: unexpected bootloader identity: {response}")
+    return response
+
+
+def check_node(node, usb):
+    prefix = f"NODE {node} "
+    pong = exchange(f"{node} PING", usb)
+    if pong != prefix + "PONG":
+        raise RuntimeError(f"node {node}: unexpected PING response: {pong}")
+    version = exchange(f"{node} VERSION", usb)
+    if version != prefix + "VERSION " + VERSION:
+        raise RuntimeError(f"node {node}: unexpected version: {version}")
+    status = exchange(f"{node} STATUS", usb)
+    pattern = (
+        rf"NODE {node} STATUS MOTOR OFF VALVE OFF ENCODER (-?\d+) "
+        rf"UPDI (?:ENABLED|DISABLED) MOTION IDLE TARGET -?\d+ ANGLE (\d+)"
+    )
+    match = re.fullmatch(pattern, status)
+    if not match or int(match.group(1)) == -999999 or not 0 <= int(match.group(2)) <= 4095:
+        raise RuntimeError(f"node {node}: unsafe or invalid status: {status}")
+    return status
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--usb-device")
+    parser.add_argument("--unsafe-experimental", action="store_true")
+    parser.add_argument("--bootloader", action="store_true",
+                        help="query bootloader identity instead of application status")
+    parser.add_argument("nodes", type=int, nargs="+", choices=range(1, 8))
+    args = parser.parse_args()
+    if not args.unsafe_experimental:
+        parser.error("unverified prototype: hardware use is not supported")
+    if len(set(args.nodes)) != len(args.nodes):
+        parser.error("node addresses must be unique")
+    try:
+        for node in args.nodes:
+            print((check_bootloader if args.bootloader else check_node)(node, args.usb_device), flush=True)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    print("Preflight replies checked; this does not verify physical output safety.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

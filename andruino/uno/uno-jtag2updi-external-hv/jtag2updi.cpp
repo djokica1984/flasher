@@ -50,26 +50,51 @@ namespace {
     //wdt_enable(WDTO_500MS);
     while (1) {
       // Receive command
+      bool commandReceived = false;
       #ifndef DISABLE_HOST_TIMEOUT
-        while(!(JTAG2::receive()||(SYS::checkTimeouts() & WAIT_FOR_HOST)));
-        if (!(SYS::checkTimeouts() & WAIT_FOR_HOST)) {
+        while (!commandReceived &&
+               !(SYS::checkTimeouts() & WAIT_FOR_HOST)) {
+          commandReceived = JTAG2::receive();
+        }
+      #else
+        do {
+          commandReceived = JTAG2::receive();
+        } while (!commandReceived);
+      #endif
+      if (commandReceived) {
+        #ifndef DISABLE_HOST_TIMEOUT
           HostErrorCount=0;
           SYS::clearTimeouts(); //clear the timeouts, because WAIT_FOR_TARGET may be set here because of how this is implemented...
-      #else
-        while(!(JTAG2::receive()));
-      #endif
+        #endif
+        if (ControlBus::recoveryDescriptorStage() == 4) {
+          ControlBus::setRecoveryDescriptorStage(5);
+          ControlBus::persistRecoveryDescriptorStage();
+          ControlBus::persistRecoveryDescriptorCommand(
+              JTAG2::packet.body[0], true);
+        }
       // Process command
         #if defined(DEBUG_ON)
           DBG::debug('c',JTAG2::packet.body[0]);
           DBG::debug('C',JTAG2::ConnectedTo);
         #endif
+        const bool descriptorCommand =
+            JTAG2::packet.body[0] == JTAG2::CMND_SET_DEVICE_DESCRIPTOR;
+        if (descriptorCommand) {
+          ControlBus::setRecoveryDescriptorStage(6);
+          ControlBus::persistRecoveryDescriptorStage();
+        }
         process_command();
         // send response
         JTAG2::answer();
+        if (descriptorCommand) {
+          ControlBus::setRecoveryDescriptorStage(10);
+          ControlBus::persistRecoveryDescriptorStage();
+        }
         // some commands need to be executed after sending the answer
         JTAG2::delay_exec();
+      }
       #ifndef DISABLE_HOST_TIMEOUT
-      } else { // timed out waiting for host communication
+      else { // timed out waiting for host communication
         // We timed out waiting for the host to send something
         // if we thought we were talking with host, that would be a sign that something went wrong
         if (JTAG2::ConnectedTo&0x02) {
@@ -136,6 +161,7 @@ namespace {
         JTAG2::ConnectedTo&=0xFD; // no longer talking to host either, anymore.
         #ifdef EXTERNAL_HV_RECOVERY
         SYS::externalHVDisconnect();
+        SYS::externalHVFinish();
         #endif
         set_status(JTAG2::RSP_OK);
         break;
@@ -155,10 +181,19 @@ namespace {
         #endif
         break;
       case JTAG2::CMND_SET_DEVICE_DESCRIPTOR:
+        ControlBus::setRecoveryDescriptorStage(7);
+        ControlBus::persistRecoveryDescriptorStage();
+        ControlBus::setRecoveryDescriptorStage(8);
+        ControlBus::persistRecoveryDescriptorStage();
         #ifdef EXTERNAL_HV_RECOVERY
-        SYS::externalHVStart();
+        // Run recovery immediately before the normal descriptor BREAK/init.
+        if (SYS::externalHVIsArmed()) {
+          SYS::externalHVStart(true);
+        }
         #endif
         JTAG2::set_device_descriptor();
+        ControlBus::setRecoveryDescriptorStage(9);
+        ControlBus::persistRecoveryDescriptorStage();
         break;
       case JTAG2::CMND_READ_MEMORY:
         JTAG2::read_mem();

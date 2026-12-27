@@ -64,6 +64,11 @@ class FlashService : Service() {
         worker.execute {
             try {
                 when (action) {
+                    ACTION_VERSION -> {
+                        val versionCode = packageManager.getPackageInfo(packageName, 0).versionCode
+                        reporter.info("APP_VERSION_CODE $versionCode")
+                        reporter.info("RESULT success")
+                    }
                     ACTION_DEVICES -> reportUsbDevices(reporter, usbManager)
                     ACTION_BUS -> runBusCommand(
                         reporter,
@@ -105,11 +110,15 @@ class FlashService : Service() {
                             reporter,
                             decodeArguments(encodedArgs),
                             intent?.getStringExtra(EXTRA_USB_DEVICE),
-                            intent?.getIntExtra(EXTRA_UPDI_NODE, 0) ?: 0
+                            intent?.getIntExtra(EXTRA_UPDI_NODE, 0) ?: 0,
+                            intent?.getBooleanExtra(EXTRA_EXPERIMENTAL_HV_RECOVERY, false)
+                                ?: false,
+                            intent?.getBooleanExtra(EXTRA_EXPERIMENTAL_HV_DIAGNOSTIC, false)
+                                ?: false
                         )
                     }
                     else -> throw IllegalArgumentException(
-                        "action must be 'run', 'devices', 'bus', 'serial', or 'isp'"
+                        "action must be 'run', 'devices', 'bus', 'serial', 'isp', or 'version'"
                     )
                 }
             } catch (error: Exception) {
@@ -119,6 +128,7 @@ class FlashService : Service() {
                 stopSelf(startId)
             }
         }
+
         return START_NOT_STICKY
     }
 
@@ -331,7 +341,9 @@ class FlashService : Service() {
             )
             reporter.info("SERIAL_COMMAND $command")
             reporter.info("SERIAL_RESPONSE $response")
-            if (response.startsWith("ERR|") || response.startsWith("ERROR|")) {
+            if (response.startsWith("ERR|") || response.startsWith("ERR ") ||
+                response.startsWith("ERROR|") || response.startsWith("ERROR ")
+            ) {
                 throw IOException(response)
             }
             reporter.info("RESULT success")
@@ -569,6 +581,40 @@ class FlashService : Service() {
         }
     }
 
+    private fun sendControlCommand(
+        port: UsbSerialPort,
+        command: String,
+        expectedResponse: String
+    ): String {
+        discardPendingControlInput(port)
+        port.write("$command\n".toByteArray(Charsets.US_ASCII), CONTROL_IO_TIMEOUT_MS)
+        val response = readSerialResponse(port)
+        if (response.startsWith("ERR ") || response.startsWith("ERROR ") ||
+            response != expectedResponse
+        ) {
+            throw IOException(
+                "Nano control command '$command' failed: expected '$expectedResponse', got '$response'"
+            )
+        }
+        return response
+    }
+
+    private fun readRecoveryStatus(port: UsbSerialPort): String {
+        port.setParameters(
+            CONTROL_BAUD_RATE,
+            8,
+            UsbSerialPort.STOPBITS_1,
+            UsbSerialPort.PARITY_NONE
+        )
+        discardPendingControlInput(port)
+        port.write("@RECOVERY_STATUS\n".toByteArray(Charsets.US_ASCII), CONTROL_IO_TIMEOUT_MS)
+        val response = readSerialResponse(port)
+        if (!Regex("""OK D2=[01] D3=[01] D7=[01] HV=[01] STEP=[0-9]+""").matches(response)) {
+            throw IOException("Nano recovery status returned an unexpected response: $response")
+        }
+        return response
+    }
+
     private fun runArduinoIsp(
         reporter: RunReporter,
         operation: String,
@@ -696,7 +742,9 @@ class FlashService : Service() {
         reporter: RunReporter,
         avrdudeArgs: List<String>,
         requestedDeviceName: String?,
-        updiNode: Int
+        updiNode: Int,
+        experimentalHvRecovery: Boolean,
+        experimentalHvDiagnostic: Boolean
     ) {
         val requestId = reporter.requestId
         val usbManager = getSystemService(USB_SERVICE) as UsbManager
@@ -712,6 +760,28 @@ class FlashService : Service() {
             throw IllegalArgumentException("AVRDUDE baud rate must be positive")
         }
         val usesJtag2updi = findOptionValue(avrdudeArgs, "-c") == "jtag2updi"
+        if (experimentalHvRecovery &&
+            (!usesJtag2updi || findOptionValue(avrdudeArgs, "-p") != "t1614" ||
+                updiNode != 0 || baudRate != CONTROL_BAUD_RATE)
+        ) {
+            throw IllegalArgumentException(
+                "Experimental HV recovery requires direct JTAG2UPDI for ATtiny1614 at 19200 baud with no bus node"
+            )
+        }
+        if (experimentalHvDiagnostic &&
+            (!usesJtag2updi || findOptionValue(avrdudeArgs, "-p") != "t1614" ||
+                updiNode != 0 || baudRate != CONTROL_BAUD_RATE ||
+                findOptionValue(avrdudeArgs, "-U") != "signature:r:-:h" ||
+                avrdudeArgs.count { it == "-U" } != 1 ||
+                "-e" in avrdudeArgs || "-F" in avrdudeArgs)
+        ) {
+            throw IllegalArgumentException(
+                "HV descriptor diagnostic requires a no-write ATtiny1614 JTAG2UPDI signature read at 19200 baud"
+            )
+        }
+        if (experimentalHvRecovery && experimentalHvDiagnostic) {
+            throw IllegalArgumentException("HV recovery and the no-HV descriptor diagnostic are mutually exclusive")
+        }
         if (usesJtag2updi && updiNode !in 0..7) {
             throw IllegalArgumentException("UPDI node address must be 0 (use selection) or from 1 through 7")
         }
@@ -751,6 +821,7 @@ class FlashService : Service() {
 
         var updiGateEnabled = false
         var updiGateNode = updiNode
+        var externalHvRecoverySetupAttempted = false
         try {
             val avrdude = File(applicationInfo.nativeLibraryDir, "libavrdude.so")
             if (!avrdude.canExecute()) {
@@ -780,7 +851,7 @@ class FlashService : Service() {
                     "in=0x${inputEndpoint.toString(16)} out=0x${outputEndpoint.toString(16)}"
             )
             reporter.info("COMMAND ${args.drop(1).joinToString(" ") { shellQuote(it) }}")
-            if (usesJtag2updi) {
+            if (usesJtag2updi && !experimentalHvRecovery && !experimentalHvDiagnostic) {
                 reporter.info("BUS_PREP attempting control-bus synchronization")
                 try {
                     val selectedNode = restoreControlBusState(reporter, port)
@@ -804,7 +875,56 @@ class FlashService : Service() {
                     port.setParameters(baudRate, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
                     Thread.sleep(JTAG2UPDI_SETTLE_MS)
                 }
+            } else if (experimentalHvRecovery) {
+                reporter.info("BUS_PREP skipped for the direct single-target ATtiny1614 recovery path")
             }
+            if (experimentalHvDiagnostic) {
+                port.setParameters(
+                    CONTROL_BAUD_RATE,
+                    8,
+                    UsbSerialPort.STOPBITS_1,
+                    UsbSerialPort.PARITY_NONE
+                )
+                Thread.sleep(SERIAL_COMMAND_SETTLE_MS)
+                reporter.info("HV_DESCRIPTOR_DIAGNOSTIC powering target on with HV disarmed")
+                val powerOnResponse = sendControlCommand(
+                    port,
+                    "@POWER_ON_NO_HV",
+                    "OK POWER ON D7=0 HV=DISARMED"
+                )
+                reporter.info("HV_DESCRIPTOR_DIAGNOSTIC_SAFE_STATE $powerOnResponse")
+                val updiConnectResponse = sendControlCommand(
+                    port,
+                    "@UPDI_CONNECT",
+                    "OK UPDI CONNECTED D2=0 HV=DISARMED"
+                )
+                reporter.info("HV_DESCRIPTOR_DIAGNOSTIC_UPDI_PATH $updiConnectResponse")
+                port.setParameters(baudRate, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
+                Thread.sleep(JTAG2UPDI_SETTLE_MS)
+            }
+            if (experimentalHvRecovery) {
+                port.setParameters(
+                    CONTROL_BAUD_RATE,
+                    8,
+                    UsbSerialPort.STOPBITS_1,
+                    UsbSerialPort.PARITY_NONE
+                )
+                externalHvRecoverySetupAttempted = true
+                reporter.info(
+                    "HV_RECOVERY arming descriptor-triggered pulse before standard AVRDUDE JTAG2UPDI flow"
+                )
+                val recoveryResponse = sendControlCommand(
+                    port,
+                    "@HV_ARM",
+                    "OK HV ARMED FOR NEXT DEVICE DESCRIPTOR"
+                )
+                reporter.info("HV_RECOVERY_ARMED $recoveryResponse")
+                reporter.info(
+                    "HV_RECOVERY AVRDUDE sign-on precedes the pulse; the pulse and UPDI enable " +
+                        "run on SET_DEVICE_DESCRIPTOR before standard JTAG2UPDI target initialization"
+                )
+            }
+            var postOperationRecoveryStatus: String? = null
             val nativeResult = try {
                 UsbAvrdudeNative.runAvrdude(
                     usbFileDescriptor,
@@ -815,8 +935,39 @@ class FlashService : Service() {
                 )
             } finally {
                 if (usesJtag2updi) {
+                    if (experimentalHvRecovery || experimentalHvDiagnostic) {
+                        try {
+                            postOperationRecoveryStatus = readRecoveryStatus(port)
+                            val event = if (experimentalHvDiagnostic) {
+                                "HV_DESCRIPTOR_DIAGNOSTIC_STATUS"
+                            } else {
+                                "HV_RECOVERY_POST_STATUS"
+                            }
+                            reporter.info("$event $postOperationRecoveryStatus")
+                        } catch (error: IOException) {
+                            val event = if (experimentalHvDiagnostic) {
+                                "HV_DESCRIPTOR_DIAGNOSTIC_STATUS_WARN"
+                            } else {
+                                "HV_RECOVERY_POST_STATUS_WARN"
+                            }
+                            reporter.info("$event ${error.message}")
+                        }
+                    }
+                    if (experimentalHvDiagnostic) {
+                        try {
+                            val powerOffResponse = sendControlCommand(
+                                port,
+                                "@POWER_OFF",
+                                "OK POWER OFF D7=1"
+                            )
+                            reporter.info("HV_DESCRIPTOR_DIAGNOSTIC_POWER_OFF $powerOffResponse")
+                        } catch (error: IOException) {
+                            reporter.info("HV_DESCRIPTOR_DIAGNOSTIC_POWER_OFF_WARN ${error.message}")
+                        }
+                    }
                     reporter.info("USB_RESET restoring the JTAG2UPDI master after AVRDUDE")
                     resetJtag2updiMaster(port)
+                    externalHvRecoverySetupAttempted = false
                 }
             }
             val output = nativeResult.getOrNull(1)
@@ -836,7 +987,24 @@ class FlashService : Service() {
             }
             val exitCode = nativeResult.getOrNull(0)?.toIntOrNull()
                 ?: throw IOException("Native AVRDUDE runner returned an invalid exit code")
-            if (usesJtag2updi) {
+            if (experimentalHvDiagnostic) {
+                val descriptorStep = postOperationRecoveryStatus
+                    ?.substringAfter(" STEP=")
+                    ?.toIntOrNull()
+                if (descriptorStep != 10) {
+                    throw IOException(
+                        "No-HV descriptor diagnostic stopped at firmware stage " +
+                            "${descriptorStep ?: "unknown"} (expected 10: response sent)"
+                    )
+                }
+                reporter.info(
+                    "HV_DESCRIPTOR_DIAGNOSTIC descriptor response sent; target power remained off; " +
+                        "AVRDUDE exit=$exitCode is expected without target power"
+                )
+                reporter.info("RESULT success")
+                return
+            }
+            if (usesJtag2updi && !experimentalHvRecovery && !experimentalHvDiagnostic) {
                 reporter.info("BUS_RESTORE restoring master-persisted mode and selection after AVRDUDE")
                 try {
                     restoreControlBusState(reporter, port)
@@ -849,14 +1017,21 @@ class FlashService : Service() {
             }
             reporter.info("RESULT success")
         } finally {
-            if (updiGateEnabled) {
-                try {
-                    setUpdiGate(port, enabled = true, nodeAddress = updiGateNode)
-                } catch (error: IOException) {
-                    reporter.info("UPDI_GATE_WARN could not restore UPDI after programming: ${error.message}")
+            try {
+                if (externalHvRecoverySetupAttempted) {
+                    reporter.info("USB_RESET clearing external-HV recovery setup after AVRDUDE setup failure")
+                    resetJtag2updiMaster(port)
                 }
+                if (updiGateEnabled) {
+                    try {
+                        setUpdiGate(port, enabled = true, nodeAddress = updiGateNode)
+                    } catch (error: IOException) {
+                        reporter.info("UPDI_GATE_WARN could not restore UPDI after programming: ${error.message}")
+                    }
+                }
+            } finally {
+                serial.close()
             }
-            serial.close()
         }
     }
 
@@ -1052,7 +1227,10 @@ class FlashService : Service() {
         const val EXTRA_SERIAL_BAUD = "serialBaud"
         const val EXTRA_USB_DEVICE = "usbDevice"
         const val EXTRA_UPDI_NODE = "updiNode"
+        const val EXTRA_EXPERIMENTAL_HV_RECOVERY = "experimentalHvRecovery"
+        const val EXTRA_EXPERIMENTAL_HV_DIAGNOSTIC = "experimentalHvDiagnostic"
         const val ACTION_RUN = "run"
+        const val ACTION_VERSION = "version"
         const val ACTION_DEVICES = "devices"
         const val ACTION_BUS = "bus"
         const val ACTION_SERIAL = "serial"
@@ -1082,7 +1260,7 @@ class FlashService : Service() {
         private const val DISCOVER_RESPONSE_TIMEOUT_MS = 30000L
         private const val SERIAL_RESPONSE_TIMEOUT_MS = 5000L
         private const val SERIAL_READ_CHUNK_TIMEOUT_MS = 250
-        private const val SERIAL_COMMAND_SETTLE_MS = 100L
+        private const val SERIAL_COMMAND_SETTLE_MS = 2500L
         private const val BUS_COMMAND_SETTLE_MS = 250L
         private const val BUS_INPUT_DRAIN_MAX_MS = 250L
         private const val BUS_INPUT_DRAIN_QUIET_MS = 50L

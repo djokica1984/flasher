@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Experimental nine-position motor/valve cycle; requires explicit actuation consent."""
+
+import argparse
+import re
+import runpy
+import sys
+import time
+from pathlib import Path
+
+exchange = runpy.run_path(str(Path(__file__).with_name("andruino-uart-upload")))["exchange"]
+VERSION = "ATTINY1614-DRV8871-AS5600-1"
+POSITION_TOLERANCE = 32
+HOME_TOLERANCE = 8
+PULSE_MS = 100
+
+
+class Cycle:
+    def __init__(self, node, usb):
+        self.node = node
+        self.usb = usb
+
+    def request(self, command):
+        response = exchange(f"{self.node} {command}", self.usb)
+        if not response.startswith(f"NODE {self.node} "):
+            raise RuntimeError(f"unexpected node response: {response}")
+        if response.startswith(f"NODE {self.node} ERR "):
+            raise RuntimeError(response)
+        return response
+
+    def expect(self, command, suffix):
+        response = self.request(command)
+        if response != f"NODE {self.node} {suffix}":
+            raise RuntimeError(f"unexpected response to {command}: {response}")
+
+    def status(self):
+        response = self.request("STATUS")
+        match = re.fullmatch(
+            rf"NODE {self.node} STATUS MOTOR (OFF|FORWARD|REVERSE) VALVE (ON|OFF) "
+            r"ENCODER (-?\d+) UPDI (?:ENABLED|DISABLED) MOTION (IDLE|MOVING|FAULT) "
+            r"TARGET (-?\d+) ANGLE (\d+)", response,
+        )
+        if not match:
+            raise RuntimeError(f"invalid status: {response}")
+        motor, valve, encoder, motion, target, angle = match.groups()
+        encoder, target, angle = int(encoder), int(target), int(angle)
+        if encoder == -999999 or not 0 <= angle <= 4095:
+            raise RuntimeError(f"encoder unavailable: {response}")
+        return motor, valve, encoder, motion, target, angle
+
+    @staticmethod
+    def require_idle(status):
+        if status[0] != "OFF" or status[1] != "OFF" or status[3] != "IDLE":
+            raise RuntimeError(f"outputs or motion are not idle: {status}")
+
+    def move(self, direction, distance, expected_sign=0):
+        if direction not in ("FORWARD", "REVERSE") or not 1 <= distance <= 2048:
+            raise ValueError("invalid bounded move")
+        before = self.status()
+        self.require_idle(before)
+        self.expect(f"MOVE {direction} {distance}", f"MOVE STARTED {direction} COUNTS {distance}")
+        deadline = time.monotonic() + 75
+        while time.monotonic() < deadline:
+            response = self.request("MOTION_STATUS")
+            match = re.fullmatch(
+                rf"NODE {self.node} MOTION_STATUS (IDLE|MOVING|FAULT) ENCODER (-?\d+) "
+                r"TARGET (-?\d+) ANGLE (\d+)", response,
+            )
+            if not match or int(match.group(2)) == -999999 or int(match.group(4)) > 4095:
+                raise RuntimeError(f"invalid motion status: {response}")
+            if match.group(1) == "FAULT":
+                raise RuntimeError(f"node motion fault: {response}")
+            if match.group(1) == "IDLE":
+                after = self.status()
+                self.require_idle(after)
+                delta = after[2] - before[2]
+                if delta == 0 or (expected_sign and delta * expected_sign <= 0):
+                    raise RuntimeError(f"unexpected encoder direction: {delta}")
+                if abs(abs(delta) - distance) > POSITION_TOLERANCE:
+                    raise RuntimeError(f"move error exceeds tolerance: requested={distance} actual={delta}")
+                return delta
+        raise RuntimeError("position move timed out")
+
+    def pulse(self):
+        before = self.status()
+        self.require_idle(before)
+        self.expect(f"VALVE PULSE {PULSE_MS}", f"VALVE PULSE DONE MS {PULSE_MS}")
+        after = self.status()
+        self.require_idle(after)
+        if abs(after[2] - before[2]) > 8:
+            raise RuntimeError("encoder moved during valve pulse")
+
+    def home(self, forward_sign):
+        for _ in range(12):
+            status = self.status()
+            self.require_idle(status)
+            delta = ((-status[5] + 2048) % 4096) - 2048
+            if abs(delta) <= HOME_TOLERANCE:
+                return status
+            distance = min(abs(delta), 512)
+            direction = "FORWARD" if delta * forward_sign > 0 else "REVERSE"
+            self.move(direction, distance, forward_sign if direction == "FORWARD" else -forward_sign)
+        raise RuntimeError("could not home within 12 bounded moves")
+
+    def run(self):
+        self.expect("PING", "PONG")
+        primary_error = None
+        try:
+            self.expect("VERSION", f"VERSION {VERSION}")
+            supply = self.request("VDD")
+            match = re.fullmatch(rf"NODE {self.node} VDD (\d+) mV", supply)
+            if not match or not 4500 <= int(match.group(1)) <= 5500:
+                raise RuntimeError(f"invalid node supply: {supply}")
+            initial = self.status()
+            self.require_idle(initial)
+            forward_sign = 0
+            home_delta = ((-initial[5] + 2048) % 4096) - 2048
+            if abs(home_delta) > HOME_TOLERANCE:
+                probe = self.move("FORWARD", 32)
+                forward_sign = 1 if probe > 0 else -1
+                initial = self.home(forward_sign)
+            origin = initial[2]
+            self.pulse()
+            delta = self.move("FORWARD", (4096 + 4) // 9)
+            if not forward_sign:
+                forward_sign = 1 if delta > 0 else -1
+            elif delta * forward_sign <= 0:
+                raise RuntimeError("forward encoder direction changed")
+            target = origin + forward_sign * ((4096 + 4) // 9)
+            if abs(self.status()[2] - target) > POSITION_TOLERANCE:
+                raise RuntimeError("first station position outside tolerance")
+            self.pulse()
+            for point in list(range(2, 9)) + list(range(7, -1, -1)):
+                target = origin + forward_sign * ((point * 4096 + 4) // 9)
+                current = self.status()
+                self.require_idle(current)
+                difference = target - current[2]
+                if difference:
+                    if abs(difference) > 512:
+                        raise RuntimeError("station correction exceeds 512 counts")
+                    direction = "FORWARD" if difference * forward_sign > 0 else "REVERSE"
+                    self.move(direction, abs(difference),
+                              forward_sign if direction == "FORWARD" else -forward_sign)
+                if abs(self.status()[2] - target) > POSITION_TOLERANCE:
+                    raise RuntimeError(f"station {point} outside tolerance")
+                self.pulse()
+            self.home(forward_sign)
+            self.require_idle(self.status())
+        except BaseException as exc:
+            primary_error = exc
+            raise
+        finally:
+            try:
+                self.expect("STOP", "STOPPED VALVE OFF MOTOR OFF")
+            except Exception as exc:
+                print(f"WARNING: node {self.node} STOP failed: {exc}; use the physical cutoff",
+                      file=sys.stderr)
+                if primary_error is None:
+                    raise RuntimeError("final STOP failed") from exc
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--usb-device")
+    parser.add_argument("--execute-unsafe", action="store_true")
+    parser.add_argument("--confirm-free-travel-and-physical-cutoff", action="store_true")
+    parser.add_argument("nodes", type=int, nargs="+", choices=range(1, 8))
+    args = parser.parse_args()
+    if not args.execute_unsafe or not args.confirm_free_travel_and_physical_cutoff:
+        parser.error("actuation is unverified and requires both explicit confirmations")
+    if len(set(args.nodes)) != len(args.nodes):
+        parser.error("node addresses must be unique")
+    try:
+        for node in args.nodes:
+            Cycle(node, args.usb_device).run()
+            print(f"Node {node}: nine-position cycle completed; physical valve operation is not verified.")
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"ERROR: {exc}; use the physical cutoff if needed", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

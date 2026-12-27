@@ -137,6 +137,22 @@ void handleBusCommand(char *line) {
     sendResponse(F("PONG"));
     return;
   }
+#ifdef ANDRUINO_UART_BOOT
+  if (strcmp(command, "BOOT") == 0 && strtok(NULL, " \t") == NULL) {
+    if (valveOn || motorForward || motorReverse) {
+      sendResponse(F("ERR STOP OUTPUTS FIRST"));
+      return;
+    }
+    EEPROM.update(247, 0x42);
+    if (EEPROM.read(247) != 0x42) {
+      sendResponse(F("ERR BOOT REQUEST"));
+      return;
+    }
+    sendResponse(F("BOOT READY"));
+    _PROTECTED_WRITE(RSTCTRL.SWRR, 1);
+    return;
+  }
+#endif
   if (strcmp(command, "VERSION") == 0 && strtok(NULL, " \t") == NULL) {
     sendResponse(F("VERSION ANDRUINO-ATTINY1614-PB0-6"));
     return;
@@ -334,7 +350,11 @@ void setup() {
   ledOn = nodeMode == NODE_FLASH && selectedNode == NODE_ADDRESS;
   setNodeLed(ledOn);
   updateFlashSelectPin();
+#ifdef ANDRUINO_UART_BOOT
+  Serial.begin(LINK_BAUD, SERIAL_8N1 | SERIAL_RX_ONLY);
+#else
   Serial.begin(LINK_BAUD);
+#endif
   releaseBus();
   lastBlinkAt = millis();
 }

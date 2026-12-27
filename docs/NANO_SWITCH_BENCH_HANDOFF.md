@@ -45,16 +45,25 @@ shows a clear change at A2. D3/A3 readings differ from the earlier
 2N7000/divider observations in
 [`EXTERNAL_HV_UPDI_EXPERIMENTAL.md`](./EXTERNAL_HV_UPDI_EXPERIMENTAL.md).
 
-## Current hardware information from the user
+## Current user-reported recovery wiring (2026-12-20)
 
-- The user reports that the 1 kOhm resistor wiring was modified after the
-  earlier documented 2.2 kOhm / 1 kOhm divider and 2N7000 shunt arrangement.
-- The exact current wiring has not yet been described. The user said they
-  would provide it later.
-- When asked, the user reported that the 12 V supply was still connected.
-- Do not use the earlier diagram as a description of the current circuit.
-  Wait for the user's wiring description before diagnosing D3/A3 topology.
+- Nano D6 carries the UPDI data signal to the target through the D2 switch.
+  Nano D5's control-bus signal is not connected or used for this direct-flash
+  setup.
+- Nano D2 controls the data switch between D6 and target UPDI through a 10 kOhm
+  series resistor; D2 LOW connects it.
+- Nano D3 controls the reported 12 V branch through a separate 10 kOhm series
+  resistor to target UPDI; D3 HIGH enables it.
+- Nano D7 controls two back-to-back AO3401 PMOS devices with common sources
+  and drains toward +5 V and target VDD. Their gates are tied to D7 with a
+  10 kOhm pull-up to +5 V; target VDD was confirmed off by the user. D7 LOW
+  enables target VDD.
+- The user reports observing the D3 pulse with an oscilloscope at target UPDI.
+  The numerical amplitude/duration and capture are not recorded here, and
+  the waveform has not been independently verified. The exact D3 gate-driver
+  topology is also not confirmed in this handoff.
 
-The experimental firmware's HV selection remains deliberately locked. The
-`@SET` test interface does not itself control or validate UPDI; the current
-physical UPDI connection state is not recorded here.
+The experimental firmware maps D2/D3/D7 with those reported polarities.
+The `@SET` test interface does not control or validate the recovery sequence.
+Earlier divider and shunt readings are historical and do not verify the
+current 12 V switch path.

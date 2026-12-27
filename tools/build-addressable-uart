@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Build experimental addressed bootloaders and DRV8871 applications; never flash."""
+
+import argparse
+import hashlib
+import json
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BOOT = ROOT / "andruino/attiny1614/AddressableBootloader"
+SKETCH = ROOT / "andruino/attiny1614/DRV8871AS5600Node1/DRV8871AS5600Node1.ino"
+
+
+def run(args):
+    subprocess.run([str(arg) for arg in args], check=True)
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def check_boot_hex(path):
+    base = 0
+    eof = False
+    data_bytes = {}
+    for line in path.read_text(encoding="ascii").splitlines():
+        if eof or not line.startswith(":"):
+            raise ValueError("invalid bootloader HEX record")
+        record = bytes.fromhex(line[1:])
+        if len(record) < 5 or len(record) != record[0] + 5 or sum(record) & 255:
+            raise ValueError("invalid bootloader HEX checksum")
+        length = record[0]
+        address = (record[1] << 8) | record[2]
+        kind = record[3]
+        data = record[4:-1]
+        if kind == 0:
+            start = base + address
+            if start + length > 0x1000:
+                raise ValueError("bootloader exceeds reserved flash region")
+            for offset, value in enumerate(data):
+                position = start + offset
+                if position in data_bytes:
+                    raise ValueError("bootloader contains overlapping records")
+                data_bytes[position] = value
+        elif kind == 1 and length == 0 and address == 0:
+            eof = True
+        elif kind in (2, 4) and length == 2 and address == 0:
+            base = int.from_bytes(data, "big") << (4 if kind == 2 else 16)
+        elif kind in (3, 5) and length == 4 and address == 0:
+            start = (int.from_bytes(data[:2], "big") * 16 +
+                     int.from_bytes(data[2:], "big")) if kind == 3 else int.from_bytes(data, "big")
+            if start != 0:
+                raise ValueError("unexpected bootloader entry address")
+        else:
+            raise ValueError("unsupported bootloader HEX record")
+    if not eof or 0 not in data_bytes or 1 not in data_bytes or \
+       (data_bytes[0] == 0xff and data_bytes[1] == 0xff):
+        raise ValueError("bootloader is missing reset vector or EOF")
+
+
+def build(output, avr_bin, arduino_cli):
+    load_application = runpy.run_path(str(ROOT / "tools/andruino-uart-upload"))["load_hex"]
+    gcc = avr_bin / "avr-gcc"
+    objcopy = avr_bin / "avr-objcopy"
+    cores = json.loads(subprocess.run(
+        [arduino_cli, "core", "list", "--format", "json"], text=True,
+        capture_output=True, check=True,
+    ).stdout)
+    if not any(item.get("id") == "megaTinyCore:megaavr" and
+               item.get("installed_version") == "2.6.11" for item in cores.get("platforms", [])):
+        raise ValueError("megaTinyCore 2.6.11 is required")
+    gcc_version = subprocess.run([str(gcc), "-dumpversion"], text=True, capture_output=True, check=True).stdout.strip()
+    if gcc_version != "7.3.0":
+        raise ValueError("AVR GCC 7.3.0 is required")
+    output.mkdir(parents=True, exist_ok=False)
+    with tempfile.TemporaryDirectory(prefix="andruino-uart-build-") as directory:
+        temporary = Path(directory)
+        sketch = temporary / SKETCH.parent.name
+        sketch.mkdir()
+        shutil.copy2(SKETCH, sketch / SKETCH.name)
+        for node in range(1, 8):
+            target = output / f"node-{node}"
+            target.mkdir()
+            elf = temporary / f"boot-{node}.elf"
+            boot = target / "bootloader.hex"
+            app_dir = temporary / f"app-{node}"
+            run([
+                gcc, "-mmcu=attiny1614", "-Os", "-flto", "-ffunction-sections",
+                "-fdata-sections", "-Wall", "-Wextra", "-Werror",
+                "-DF_CPU=16000000UL", f"-DNODE_ADDRESS={node}",
+                "-DANDRUINO_UNSAFE_EXPERIMENTAL_BOOT_BUILD",
+                "-Wl,--gc-sections", "-Wl,--relax",
+                BOOT / "main.c", BOOT / "protocol.c", "-o", elf,
+            ])
+            run([objcopy, "-O", "ihex", "-j", ".text", "-j", ".data", elf, boot])
+            check_boot_hex(boot)
+            run([
+                arduino_cli, "compile", "--fqbn",
+                "megaTinyCore:megaavr:atxy4o:chip=1614,clocko=16internal,bodvoltage=4v2,bodmode=enabled",
+                "--build-property", "build.text_section_start=.text=0x1000",
+                "--build-property", "upload.maximum_size=12288",
+                "--build-property",
+                f"compiler.cpp.extra_flags=-DANDRUINO_UART_BOOT=1 -DANDRUINO_UART_NODE_ADDRESS={node}",
+                "--output-dir", app_dir, sketch,
+            ])
+            app = target / "application.hex"
+            shutil.copyfile(app_dir / f"{SKETCH.name}.hex", app)
+            load_application(app)
+            manifest = {
+                "format": 1,
+                "status": "UNVERIFIED_DO_NOT_FLASH",
+                "mcu": "attiny1614",
+                "node": node,
+                "boot_start": "0x0000",
+                "application_start": "0x1000",
+                "bootloader_sha256": digest(boot),
+                "application_sha256": digest(app),
+                "application_source_sha256": digest(SKETCH),
+                "boot_main_sha256": digest(BOOT / "main.c"),
+                "boot_protocol_sha256": digest(BOOT / "protocol.c"),
+                "boot_header_sha256": digest(BOOT / "protocol.h"),
+                "megaTinyCore": "2.6.11",
+                "avr_gcc_version": gcc_version,
+            }
+            (target / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="ascii")
+            print(f"Built experimental node {node}: {target}", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--avr-bin", type=Path, required=True, help="directory containing avr-gcc and avr-objcopy")
+    parser.add_argument("--arduino-cli", default="arduino-cli")
+    parser.add_argument("--output-dir", type=Path, required=True, help="new directory; existing paths are rejected")
+    args = parser.parse_args()
+    try:
+        build(args.output_dir, args.avr_bin, args.arduino_cli)
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        print(f"ERROR: build incomplete: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

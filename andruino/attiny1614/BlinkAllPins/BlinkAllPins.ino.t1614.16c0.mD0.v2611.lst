@@ -1,0 +1,1051 @@
+
+/root/.cache/arduino/sketches/6CEBDA1C3E0EB4CEF305E100903D7C85/BlinkAllPins.ino.elf:     file format elf32-avr
+
+
+Disassembly of section .text:
+
+00000000 <__vectors>:
+__vectors():
+../../../../crt1/gcrt1.S:61
+   0:	3d c0       	rjmp	.+122    	; 0x7c <__ctors_end>
+   2:	00 00       	nop
+../../../../crt1/gcrt1.S:67
+   4:	57 c0       	rjmp	.+174    	; 0xb4 <__bad_interrupt>
+   6:	00 00       	nop
+../../../../crt1/gcrt1.S:68
+   8:	55 c0       	rjmp	.+170    	; 0xb4 <__bad_interrupt>
+   a:	00 00       	nop
+../../../../crt1/gcrt1.S:69
+   c:	53 c0       	rjmp	.+166    	; 0xb4 <__bad_interrupt>
+   e:	00 00       	nop
+../../../../crt1/gcrt1.S:70
+  10:	51 c0       	rjmp	.+162    	; 0xb4 <__bad_interrupt>
+  12:	00 00       	nop
+../../../../crt1/gcrt1.S:71
+  14:	4f c0       	rjmp	.+158    	; 0xb4 <__bad_interrupt>
+  16:	00 00       	nop
+../../../../crt1/gcrt1.S:72
+  18:	4d c0       	rjmp	.+154    	; 0xb4 <__bad_interrupt>
+  1a:	00 00       	nop
+../../../../crt1/gcrt1.S:73
+  1c:	4b c0       	rjmp	.+150    	; 0xb4 <__bad_interrupt>
+  1e:	00 00       	nop
+../../../../crt1/gcrt1.S:74
+  20:	49 c0       	rjmp	.+146    	; 0xb4 <__bad_interrupt>
+  22:	00 00       	nop
+../../../../crt1/gcrt1.S:75
+  24:	47 c0       	rjmp	.+142    	; 0xb4 <__bad_interrupt>
+  26:	00 00       	nop
+../../../../crt1/gcrt1.S:76
+  28:	45 c0       	rjmp	.+138    	; 0xb4 <__bad_interrupt>
+  2a:	00 00       	nop
+../../../../crt1/gcrt1.S:77
+  2c:	43 c0       	rjmp	.+134    	; 0xb4 <__bad_interrupt>
+  2e:	00 00       	nop
+../../../../crt1/gcrt1.S:78
+  30:	41 c0       	rjmp	.+130    	; 0xb4 <__bad_interrupt>
+  32:	00 00       	nop
+../../../../crt1/gcrt1.S:79
+  34:	3f c0       	rjmp	.+126    	; 0xb4 <__bad_interrupt>
+  36:	00 00       	nop
+../../../../crt1/gcrt1.S:80
+  38:	3d c0       	rjmp	.+122    	; 0xb4 <__bad_interrupt>
+  3a:	00 00       	nop
+../../../../crt1/gcrt1.S:81
+  3c:	ee c0       	rjmp	.+476    	; 0x21a <__vector_15>
+  3e:	00 00       	nop
+../../../../crt1/gcrt1.S:82
+  40:	39 c0       	rjmp	.+114    	; 0xb4 <__bad_interrupt>
+  42:	00 00       	nop
+../../../../crt1/gcrt1.S:83
+  44:	37 c0       	rjmp	.+110    	; 0xb4 <__bad_interrupt>
+  46:	00 00       	nop
+../../../../crt1/gcrt1.S:84
+  48:	35 c0       	rjmp	.+106    	; 0xb4 <__bad_interrupt>
+  4a:	00 00       	nop
+../../../../crt1/gcrt1.S:85
+  4c:	33 c0       	rjmp	.+102    	; 0xb4 <__bad_interrupt>
+  4e:	00 00       	nop
+../../../../crt1/gcrt1.S:86
+  50:	31 c0       	rjmp	.+98     	; 0xb4 <__bad_interrupt>
+  52:	00 00       	nop
+../../../../crt1/gcrt1.S:87
+  54:	2f c0       	rjmp	.+94     	; 0xb4 <__bad_interrupt>
+  56:	00 00       	nop
+../../../../crt1/gcrt1.S:88
+  58:	2d c0       	rjmp	.+90     	; 0xb4 <__bad_interrupt>
+  5a:	00 00       	nop
+../../../../crt1/gcrt1.S:89
+  5c:	2b c0       	rjmp	.+86     	; 0xb4 <__bad_interrupt>
+  5e:	00 00       	nop
+../../../../crt1/gcrt1.S:90
+  60:	29 c0       	rjmp	.+82     	; 0xb4 <__bad_interrupt>
+  62:	00 00       	nop
+../../../../crt1/gcrt1.S:91
+  64:	27 c0       	rjmp	.+78     	; 0xb4 <__bad_interrupt>
+  66:	00 00       	nop
+../../../../crt1/gcrt1.S:92
+  68:	25 c0       	rjmp	.+74     	; 0xb4 <__bad_interrupt>
+  6a:	00 00       	nop
+../../../../crt1/gcrt1.S:93
+  6c:	23 c0       	rjmp	.+70     	; 0xb4 <__bad_interrupt>
+  6e:	00 00       	nop
+../../../../crt1/gcrt1.S:94
+  70:	21 c0       	rjmp	.+66     	; 0xb4 <__bad_interrupt>
+  72:	00 00       	nop
+../../../../crt1/gcrt1.S:95
+  74:	1f c0       	rjmp	.+62     	; 0xb4 <__bad_interrupt>
+  76:	00 00       	nop
+../../../../crt1/gcrt1.S:96
+  78:	1d c0       	rjmp	.+58     	; 0xb4 <__bad_interrupt>
+	...
+
+0000007c <__ctors_end>:
+__trampolines_start():
+../../../../crt1/gcrt1.S:230
+  7c:	11 24       	eor	r1, r1
+../../../../crt1/gcrt1.S:231
+  7e:	1f be       	out	0x3f, r1	; 63
+../../../../crt1/gcrt1.S:232
+  80:	cf ef       	ldi	r28, 0xFF	; 255
+../../../../crt1/gcrt1.S:234
+  82:	cd bf       	out	0x3d, r28	; 61
+../../../../crt1/gcrt1.S:236
+  84:	df e3       	ldi	r29, 0x3F	; 63
+../../../../crt1/gcrt1.S:237
+  86:	de bf       	out	0x3e, r29	; 62
+
+00000088 <_initThreeStuff()>:
+_Z15_initThreeStuffv():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/main.cpp:104
+
+  /* Minimum: Reset if we wound up here through malfunction - this relies on user clearing the  *
+   * register on startup, which is rarely done in Arduino land.                                 */
+  void __attribute__((weak)) init_reset_flags() ;
+  void __attribute__((weak)) init_reset_flags() {
+    uint8_t flags = RSTCTRL.RSTFR;
+  88:	80 91 40 00 	lds	r24, 0x0040	; 0x800040 <digital_pin_to_bit_mask+0x7f7c89>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/main.cpp:105
+    RSTCTRL.RSTFR = flags;
+  8c:	80 93 40 00 	sts	0x0040, r24	; 0x800040 <digital_pin_to_bit_mask+0x7f7c89>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/main.cpp:106
+    if (flags == 0) {
+  90:	81 11       	cpse	r24, r1
+  92:	05 c0       	rjmp	.+10     	; 0x9e <_initThreeStuff()+0x16>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/main.cpp:107
+      _PROTECTED_WRITE(RSTCTRL.SWRR, 1);
+  94:	98 ed       	ldi	r25, 0xD8	; 216
+  96:	21 e0       	ldi	r18, 0x01	; 1
+  98:	94 bf       	out	0x34, r25	; 52
+  9a:	20 93 41 00 	sts	0x0041, r18	; 0x800041 <digital_pin_to_bit_mask+0x7f7c8a>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/main.cpp:109
+    }
+    GPIOR0 = flags;
+  9e:	8c bb       	out	0x1c, r24	; 28
+
+000000a0 <__do_clear_bss>:
+__do_clear_bss():
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2441
+  a0:	28 e3       	ldi	r18, 0x38	; 56
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2442
+  a2:	a0 e0       	ldi	r26, 0x00	; 0
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2443
+  a4:	b8 e3       	ldi	r27, 0x38	; 56
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2444
+  a6:	01 c0       	rjmp	.+2      	; 0xaa <.do_clear_bss_start>
+
+000000a8 <.do_clear_bss_loop>:
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2446
+  a8:	1d 92       	st	X+, r1
+
+000000aa <.do_clear_bss_start>:
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2448
+  aa:	aa 30       	cpi	r26, 0x0A	; 10
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2449
+  ac:	b2 07       	cpc	r27, r18
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2450
+  ae:	e1 f7       	brne	.-8      	; 0xa8 <.do_clear_bss_loop>
+.do_clear_bss_start():
+../../../../crt1/gcrt1.S:314
+  b0:	e5 d0       	rcall	.+458    	; 0x27c <main>
+../../../../crt1/gcrt1.S:315
+  b2:	68 c1       	rjmp	.+720    	; 0x384 <_exit>
+
+000000b4 <__bad_interrupt>:
+__vector_22():
+  b4:	a5 cf       	rjmp	.-182    	; 0x0 <__vectors>
+
+000000b6 <micros>:
+micros():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:412
+    #else /* TCA */
+      uint8_t ticks;
+    #endif
+    uint8_t flags;
+    /* Save current state and disable interrupts */
+    uint8_t oldSREG = SREG;
+  b6:	9f b7       	in	r25, 0x3f	; 63
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:413
+    cli(); /* INTERRUPTS OFF */
+  b8:	f8 94       	cli
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:421
+      flags = _timer->INTFLAGS;
+    #elif defined(MILLIS_USE_TIMERA0)
+      ticks = TCA0.SPLIT.HCNT;
+      flags = TCA0.SPLIT.INTFLAGS;
+    #elif defined(MILLIS_USE_TIMERD0)
+      TCD0.CTRLE = TCD_SCAPTUREA_bm;
+  ba:	88 e0       	ldi	r24, 0x08	; 8
+  bc:	80 93 84 0a 	sts	0x0A84, r24	; 0x800a84 <digital_pin_to_bit_mask+0x7f86cd>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:422
+      while (!(TCD0.STATUS & TCD_CMDRDY_bm)); // wait for sync - should be only one iteration of this loop
+  c0:	80 91 8e 0a 	lds	r24, 0x0A8E	; 0x800a8e <digital_pin_to_bit_mask+0x7f86d7>
+  c4:	81 ff       	sbrs	r24, 1
+  c6:	fc cf       	rjmp	.-8      	; 0xc0 <micros+0xa>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:423
+      flags = TCD0.INTFLAGS;
+  c8:	80 91 8d 0a 	lds	r24, 0x0A8D	; 0x800a8d <digital_pin_to_bit_mask+0x7f86d6>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:424
+      ticks = TCD0.CAPTUREA;
+  cc:	e0 91 a2 0a 	lds	r30, 0x0AA2	; 0x800aa2 <digital_pin_to_bit_mask+0x7f86eb>
+  d0:	f0 91 a3 0a 	lds	r31, 0x0AA3	; 0x800aa3 <digital_pin_to_bit_mask+0x7f86ec>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:434
+     * ISR has not fired. If we already read a high value of ticks, either we read it just before the overflow,
+     * so we shouldn't increment overflows, or interrupts are disabled and micros isn't expected to work so it
+     * doesn't matter.
+     * Get current number of overflows and timer count */
+    #if (MILLIS_TYPE != MILLIS_TCB)
+      overflows = timingStruct.timer_overflow_count;
+  d4:	20 91 00 38 	lds	r18, 0x3800	; 0x803800 <__DATA_REGION_ORIGIN__>
+  d8:	30 91 01 38 	lds	r19, 0x3801	; 0x803801 <__DATA_REGION_ORIGIN__+0x1>
+  dc:	40 91 02 38 	lds	r20, 0x3802	; 0x803802 <__DATA_REGION_ORIGIN__+0x2>
+  e0:	50 91 03 38 	lds	r21, 0x3803	; 0x803803 <__DATA_REGION_ORIGIN__+0x3>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:439
+    #else
+      overflows = timingStruct.timer_millis;
+    #endif
+    /* Turn interrupts back on, assuming they were on when micros was called. */
+    SREG = oldSREG; /* INTERRUPTS ON */
+  e4:	9f bf       	out	0x3f, r25	; 63
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:441
+    #if defined(MILLIS_USE_TIMERD0)
+      if ((flags & TCD_OVF_bm) && (ticks < 0x07)) {
+  e6:	80 ff       	sbrs	r24, 0
+  e8:	07 c0       	rjmp	.+14     	; 0xf8 <micros+0x42>
+  ea:	e7 30       	cpi	r30, 0x07	; 7
+  ec:	f1 05       	cpc	r31, r1
+  ee:	20 f4       	brcc	.+8      	; 0xf8 <micros+0x42>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:451
+      if ((flags & TCB_CAPT_bm) && !(ticks & 0xFF00)) {
+    #endif
+    #if (MILLIS_TYPE == MILLIS_TCB) && !(F_CPU > 2000000UL)
+      overflows +=2;
+    #else
+      overflows++;
+  f0:	2f 5f       	subi	r18, 0xFF	; 255
+  f2:	3f 4f       	sbci	r19, 0xFF	; 255
+  f4:	4f 4f       	sbci	r20, 0xFF	; 255
+  f6:	5f 4f       	sbci	r21, 0xFF	; 255
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:465
+        // speed optimization via doing math with smaller datatypes, since we know high byte is 1 or 0.
+        //microseconds =   overflows * (TIME_TRACKING_CYCLES_PER_OVF / 20) + ticks; // ticks value corrected above. *FIVE HUNDRED AND TEN DOES NOT EVENLY DIVIDE BY 20!* What the fuck?
+        microseconds =   overflows * (TIME_TRACKING_CYCLES_PER_OVF / 20) + ticks + (overflows >> 1);
+      #else
+        microseconds = ((overflows * (TIME_TRACKING_CYCLES_PER_OVF / 16))
+                          + (ticks * (TIME_TRACKING_CYCLES_PER_OVF / 16 / TIME_TRACKING_TIMER_PERIOD))); /* ticks is multiplied to handle the higher divisor at 1 MHz it. not needed at decent clock speeds */
+  f8:	ae ef       	ldi	r26, 0xFE	; 254
+  fa:	b1 e0       	ldi	r27, 0x01	; 1
+  fc:	2a d1       	rcall	.+596    	; 0x352 <__muluhisi3>
+  fe:	6e 0f       	add	r22, r30
+ 100:	7f 1f       	adc	r23, r31
+ 102:	81 1d       	adc	r24, r1
+ 104:	91 1d       	adc	r25, r1
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:464
+        // + ticks +(ticks>>1)+(ticks>>3)-(ticks>>5)+(ticks>>8))
+        // speed optimization via doing math with smaller datatypes, since we know high byte is 1 or 0.
+        //microseconds =   overflows * (TIME_TRACKING_CYCLES_PER_OVF / 20) + ticks; // ticks value corrected above. *FIVE HUNDRED AND TEN DOES NOT EVENLY DIVIDE BY 20!* What the fuck?
+        microseconds =   overflows * (TIME_TRACKING_CYCLES_PER_OVF / 20) + ticks + (overflows >> 1);
+      #else
+        microseconds = ((overflows * (TIME_TRACKING_CYCLES_PER_OVF / 16))
+ 106:	66 0f       	add	r22, r22
+ 108:	77 1f       	adc	r23, r23
+ 10a:	88 1f       	adc	r24, r24
+ 10c:	99 1f       	adc	r25, r25
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:800
+        microseconds = ((overflows * millisClockCyclesToMicroseconds(TIME_TRACKING_CYCLES_PER_OVF))
+                      + (ticks * (millisClockCyclesToMicroseconds(TIME_TRACKING_CYCLES_PER_OVF) / TIME_TRACKING_TIMER_PERIOD)));
+      #endif
+    #endif // end of timer-specific part of micros calculations
+    return microseconds;
+  }
+ 10e:	08 95       	ret
+
+00000110 <delay.constprop.0>:
+delay.constprop.0():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:233
+        _delay_ms(1);
+      }
+    }
+  }
+#elif (PROGMEM_SIZE >= 16384 && !defined(MILLIS_USE_TIMERRTC))
+  void delay(uint32_t ms) { /* Interrupts will not prolong this less flash-efficient delay */
+ 110:	cf 92       	push	r12
+ 112:	df 92       	push	r13
+ 114:	ef 92       	push	r14
+ 116:	ff 92       	push	r15
+ 118:	cf 93       	push	r28
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:234
+    uint16_t start = (uint16_t) micros();
+ 11a:	df 93       	push	r29
+ 11c:	cc df       	rcall	.-104    	; 0xb6 <micros>
+ 11e:	eb 01       	movw	r28, r22
+ 120:	88 ec       	ldi	r24, 0xC8	; 200
+ 122:	c8 2e       	mov	r12, r24
+ 124:	d1 2c       	mov	r13, r1
+ 126:	e1 2c       	mov	r14, r1
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:236
+    while (ms > 0) {
+      while (((uint16_t) micros() - start) >= 1000 && ms) {
+ 128:	f1 2c       	mov	r15, r1
+ 12a:	c5 df       	rcall	.-118    	; 0xb6 <micros>
+ 12c:	6c 1b       	sub	r22, r28
+ 12e:	7d 0b       	sbc	r23, r29
+ 130:	68 3e       	cpi	r22, 0xE8	; 232
+ 132:	73 40       	sbci	r23, 0x03	; 3
+ 134:	a0 f0       	brcs	.+40     	; 0x15e <delay.constprop.0+0x4e>
+ 136:	c1 14       	cp	r12, r1
+ 138:	d1 04       	cpc	r13, r1
+ 13a:	e1 04       	cpc	r14, r1
+ 13c:	f1 04       	cpc	r15, r1
+ 13e:	39 f4       	brne	.+14     	; 0x14e <delay.constprop.0+0x3e>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:241
+        ms-- ;
+        start += 1000;
+      }
+    }
+  }
+ 140:	df 91       	pop	r29
+ 142:	cf 91       	pop	r28
+ 144:	ff 90       	pop	r15
+ 146:	ef 90       	pop	r14
+ 148:	df 90       	pop	r13
+ 14a:	cf 90       	pop	r12
+ 14c:	08 95       	ret
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:237
+#elif (PROGMEM_SIZE >= 16384 && !defined(MILLIS_USE_TIMERRTC))
+  void delay(uint32_t ms) { /* Interrupts will not prolong this less flash-efficient delay */
+    uint16_t start = (uint16_t) micros();
+    while (ms > 0) {
+      while (((uint16_t) micros() - start) >= 1000 && ms) {
+        ms-- ;
+ 14e:	81 e0       	ldi	r24, 0x01	; 1
+ 150:	c8 1a       	sub	r12, r24
+ 152:	d1 08       	sbc	r13, r1
+ 154:	e1 08       	sbc	r14, r1
+ 156:	f1 08       	sbc	r15, r1
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:238
+        start += 1000;
+ 158:	c8 51       	subi	r28, 0x18	; 24
+ 15a:	dc 4f       	sbci	r29, 0xFC	; 252
+ 15c:	e6 cf       	rjmp	.-52     	; 0x12a <delay.constprop.0+0x1a>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:235
+    }
+  }
+#elif (PROGMEM_SIZE >= 16384 && !defined(MILLIS_USE_TIMERRTC))
+  void delay(uint32_t ms) { /* Interrupts will not prolong this less flash-efficient delay */
+    uint16_t start = (uint16_t) micros();
+    while (ms > 0) {
+ 15e:	c1 14       	cp	r12, r1
+ 160:	d1 04       	cpc	r13, r1
+ 162:	e1 04       	cpc	r14, r1
+ 164:	f1 04       	cpc	r15, r1
+ 166:	09 f7       	brne	.-62     	; 0x12a <delay.constprop.0+0x1a>
+ 168:	eb cf       	rjmp	.-42     	; 0x140 <delay.constprop.0+0x30>
+
+0000016a <digitalWrite>:
+digitalWrite():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:241
+    default:
+      break;
+  }
+}
+
+void digitalWrite(uint8_t pin, uint8_t val) {
+ 16a:	cf 93       	push	r28
+ 16c:	df 93       	push	r29
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:244
+  check_valid_digital_pin(pin);
+  /* Get bit mask for pin */
+  uint8_t bit_mask = digitalPinToBitMask(pin);
+ 16e:	8c 30       	cpi	r24, 0x0C	; 12
+ 170:	a8 f5       	brcc	.+106    	; 0x1dc <digitalWrite+0x72>
+check_valid_digital_pin():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/Arduino.h:888
+#if !defined(NUM_TOTAL_PINS)
+  #define NUM_TOTAL_PINS                (NUM_DIGITAL_PINS) /* Used the same way as NUM_DIGITAL_PINS. so it doesn't mean what it's named  - I didn't make the convention*/
+#endif
+
+inline __attribute__((always_inline)) void check_valid_digital_pin(pin_size_t pin) {
+  if (__builtin_constant_p(pin)) {
+ 172:	90 e0       	ldi	r25, 0x00	; 0
+digitalWrite():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:244
+ 174:	ec 01       	movw	r28, r24
+ 176:	c9 54       	subi	r28, 0x49	; 73
+ 178:	dc 47       	sbci	r29, 0x7C	; 124
+ 17a:	28 81       	ld	r18, Y
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:245
+  if (bit_mask == NOT_A_PIN) {
+ 17c:	2f 3f       	cpi	r18, 0xFF	; 255
+ 17e:	71 f1       	breq	.+92     	; 0x1dc <digitalWrite+0x72>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:250
+    return;
+  }
+
+  /* Get port */
+  PORT_t *port = digitalPinToPortStruct(pin);
+ 180:	ac 01       	movw	r20, r24
+ 182:	45 55       	subi	r20, 0x55	; 85
+ 184:	5c 47       	sbci	r21, 0x7C	; 124
+ 186:	da 01       	movw	r26, r20
+ 188:	ec 91       	ld	r30, X
+ 18a:	b0 e2       	ldi	r27, 0x20	; 32
+ 18c:	eb 9f       	mul	r30, r27
+ 18e:	f0 01       	movw	r30, r0
+ 190:	11 24       	eor	r1, r1
+ 192:	fc 5f       	subi	r31, 0xFC	; 252
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:255
+  /* Set output to value
+  This runs regardless of whether the pin is an output,
+  allowing the pin to be staged with
+  changed to an output. Code in the wild relies on this behavior. */
+  if (val == LOW) { /* If LOW */
+ 194:	61 11       	cpse	r22, r1
+ 196:	25 c0       	rjmp	.+74     	; 0x1e2 <digitalWrite+0x78>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:256
+    port->OUTCLR = bit_mask;
+ 198:	26 83       	std	Z+6, r18	; 0x06
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:280
+  } else {
+    port->OUTSET = bit_mask;
+  }
+
+  /* Input direction */
+  if (!(port->DIR & bit_mask)) {
+ 19a:	30 81       	ld	r19, Z
+ 19c:	23 23       	and	r18, r19
+ 19e:	a1 f4       	brne	.+40     	; 0x1c8 <digitalWrite+0x5e>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:282
+    /* Get bit position for getting pin ctrl reg */
+    uint8_t bit_pos = digitalPinToBitPosition(pin);
+ 1a0:	9c 01       	movw	r18, r24
+ 1a2:	21 56       	subi	r18, 0x61	; 97
+ 1a4:	3c 47       	sbci	r19, 0x7C	; 124
+ 1a6:	d9 01       	movw	r26, r18
+ 1a8:	2c 91       	ld	r18, X
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:284
+    /* Calculate where pin control register is */
+    volatile uint8_t *pin_ctrl_reg = getPINnCTRLregister(port, bit_pos);
+ 1aa:	30 97       	sbiw	r30, 0x00	; 0
+ 1ac:	e1 f0       	breq	.+56     	; 0x1e6 <digitalWrite+0x7c>
+ 1ae:	28 30       	cpi	r18, 0x08	; 8
+ 1b0:	d0 f4       	brcc	.+52     	; 0x1e6 <digitalWrite+0x7c>
+ 1b2:	70 96       	adiw	r30, 0x10	; 16
+ 1b4:	e2 0f       	add	r30, r18
+ 1b6:	f1 1d       	adc	r31, r1
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:287
+
+    /* Save system status and disable interrupts */
+    uint8_t status = SREG;
+ 1b8:	3f b7       	in	r19, 0x3f	; 63
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:288
+    cli();
+ 1ba:	f8 94       	cli
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:292
+
+    if (val == LOW) {
+      /* Disable pullup */
+      *pin_ctrl_reg &= ~PORT_PULLUPEN_bm;
+ 1bc:	20 81       	ld	r18, Z
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:290
+
+    /* Save system status and disable interrupts */
+    uint8_t status = SREG;
+    cli();
+
+    if (val == LOW) {
+ 1be:	61 11       	cpse	r22, r1
+ 1c0:	15 c0       	rjmp	.+42     	; 0x1ec <digitalWrite+0x82>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:292
+      /* Disable pullup */
+      *pin_ctrl_reg &= ~PORT_PULLUPEN_bm;
+ 1c2:	27 7f       	andi	r18, 0xF7	; 247
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:295
+    } else {
+      /* Enable pull-up */
+      *pin_ctrl_reg |= PORT_PULLUPEN_bm;
+ 1c4:	20 83       	st	Z, r18
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:299
+    }
+
+    /* Restore system status */
+    SREG = status;
+ 1c6:	3f bf       	out	0x3f, r19	; 63
+turnOffPWM():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:107
+   * any timers with minimum overhead - critical on these parts
+   * Since nothing that will show up here can have more than one
+   * one bit set, binary and will give 0x00 if that bit is cleared
+   * which is NOT_ON_TIMER.
+   */
+  uint8_t digital_pin_timer =  digitalPinToTimer(pin) & __PeripheralControl;
+ 1c8:	8d 56       	subi	r24, 0x6D	; 109
+ 1ca:	9c 47       	sbci	r25, 0x7C	; 124
+ 1cc:	fc 01       	movw	r30, r24
+ 1ce:	80 81       	ld	r24, Z
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:109
+  /* end megaTinyCore-specific section */
+  if (digital_pin_timer== NOT_ON_TIMER) {
+ 1d0:	88 23       	and	r24, r24
+ 1d2:	21 f0       	breq	.+8      	; 0x1dc <digitalWrite+0x72>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:116
+  }
+
+  uint8_t bit_mask = digitalPinToBitMask(pin);
+  // TCB_t *timerB;
+
+  switch (digital_pin_timer) {
+ 1d4:	80 31       	cpi	r24, 0x10	; 16
+ 1d6:	61 f0       	breq	.+24     	; 0x1f0 <digitalWrite+0x86>
+ 1d8:	88 3f       	cpi	r24, 0xF8	; 248
+ 1da:	e1 f0       	breq	.+56     	; 0x214 <digitalWrite+0xaa>
+digitalWrite():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:312
+   * analogWritten() 255, then digitallyWritten() to HIGH, which
+   * would turn it off for the time between turnOffPWM() and
+   * PORT->OUTCLR)
+   * Since there's no penalty, why make a glitch we don't have to? */
+  turnOffPWM(pin);
+}
+ 1dc:	df 91       	pop	r29
+ 1de:	cf 91       	pop	r28
+ 1e0:	08 95       	ret
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:276
+    // val will now be 0 (LOW) if the toggling made it LOW
+    // or bit_mask if not. And further down, we only need to
+    // know if it's
+  /* If HIGH OR  > TOGGLE  */
+  } else {
+    port->OUTSET = bit_mask;
+ 1e2:	25 83       	std	Z+5, r18	; 0x05
+ 1e4:	da cf       	rjmp	.-76     	; 0x19a <digitalWrite+0x30>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:284
+  /* Input direction */
+  if (!(port->DIR & bit_mask)) {
+    /* Get bit position for getting pin ctrl reg */
+    uint8_t bit_pos = digitalPinToBitPosition(pin);
+    /* Calculate where pin control register is */
+    volatile uint8_t *pin_ctrl_reg = getPINnCTRLregister(port, bit_pos);
+ 1e6:	f0 e0       	ldi	r31, 0x00	; 0
+ 1e8:	e0 e0       	ldi	r30, 0x00	; 0
+ 1ea:	e6 cf       	rjmp	.-52     	; 0x1b8 <digitalWrite+0x4e>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:295
+    if (val == LOW) {
+      /* Disable pullup */
+      *pin_ctrl_reg &= ~PORT_PULLUPEN_bm;
+    } else {
+      /* Enable pull-up */
+      *pin_ctrl_reg |= PORT_PULLUPEN_bm;
+ 1ec:	28 60       	ori	r18, 0x08	; 8
+ 1ee:	ea cf       	rjmp	.-44     	; 0x1c4 <digitalWrite+0x5a>
+turnOffPWM():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:113
+  /* end megaTinyCore-specific section */
+  if (digital_pin_timer== NOT_ON_TIMER) {
+    return;
+  }
+
+  uint8_t bit_mask = digitalPinToBitMask(pin);
+ 1f0:	88 81       	ld	r24, Y
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:132
+          }
+          if (bit_mask > 0x04) {  // -> bit_pos > 2 -> output channel controlled by HCMP
+            bit_mask <<= 1;       // mind the gap (between LCMP and HCMP)
+          }
+        #else // Normal parts
+          if (digitalPinToPort(pin) == PB) {        // WO0-WO2, Bitmask has one of these bits 1: 0b00hhhlll.
+ 1f2:	da 01       	movw	r26, r20
+ 1f4:	9c 91       	ld	r25, X
+ 1f6:	91 30       	cpi	r25, 0x01	; 1
+ 1f8:	59 f4       	brne	.+22     	; 0x210 <digitalWrite+0xa6>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:133
+            if (bit_mask > 0x04) { // Is it one of the three high ones? If so
+ 1fa:	85 30       	cpi	r24, 0x05	; 5
+ 1fc:	10 f0       	brcs	.+4      	; 0x202 <digitalWrite+0x98>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:134
+              bit_mask <<= 1;      // nudge it 1 place left swap nybbles since that's 1 clock faster than 3 rightshifts.
+ 1fe:	88 0f       	add	r24, r24
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:135
+              _SWAP(bit_mask);     // swap nybbles since that's 1 clock faster than 3 rightshifts.
+ 200:	82 95       	swap	r24
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:142
+          } else {
+            // Otherwise, it's WO3-5. These will always be on 0b00hhh000,. Here since we ARE working with a high half timer, we need to just leftshift it once.
+            bit_mask <<= 1;
+          }
+        #endif // End if 8 vs normal parts
+        TCA0.SPLIT.CTRLB &= ~bit_mask;
+ 202:	90 91 01 0a 	lds	r25, 0x0A01	; 0x800a01 <digital_pin_to_bit_mask+0x7f864a>
+ 206:	80 95       	com	r24
+ 208:	89 23       	and	r24, r25
+ 20a:	80 93 01 0a 	sts	0x0A01, r24	; 0x800a01 <digital_pin_to_bit_mask+0x7f864a>
+ 20e:	e6 cf       	rjmp	.-52     	; 0x1dc <digitalWrite+0x72>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:139
+              bit_mask <<= 1;      // nudge it 1 place left swap nybbles since that's 1 clock faster than 3 rightshifts.
+              _SWAP(bit_mask);     // swap nybbles since that's 1 clock faster than 3 rightshifts.
+            }
+          } else {
+            // Otherwise, it's WO3-5. These will always be on 0b00hhh000,. Here since we ARE working with a high half timer, we need to just leftshift it once.
+            bit_mask <<= 1;
+ 210:	88 0f       	add	r24, r24
+ 212:	f7 cf       	rjmp	.-18     	; 0x202 <digitalWrite+0x98>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:161
+    /* We don't need the type b timers as this core does not use them for PWM      */
+
+    // 1-series parts have a DAC that we can use...
+    #if defined(DAC0)
+      case DACOUT:
+        DAC0.CTRLA = 0x00;
+ 214:	10 92 a0 06 	sts	0x06A0, r1	; 0x8006a0 <digital_pin_to_bit_mask+0x7f82e9>
+ 218:	e1 cf       	rjmp	.-62     	; 0x1dc <digitalWrite+0x72>
+
+0000021a <__vector_15>:
+__vector_15():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:839
+  #else
+    ISR(MILLIS_TIMER_VECTOR, ISR_NAKED) {
+      // Common Interrupt header for TCB, TCA and TCD;
+      // Clears the Timer Interrupt flag and pushes the CPU Registers
+      // 7 words / 7 clocks
+      __asm__ __volatile__(
+ 21a:	8f 93       	push	r24
+ 21c:	81 e0       	ldi	r24, 0x01	; 1
+ 21e:	80 93 8d 0a 	sts	0x0A8D, r24	; 0x800a8d <digital_pin_to_bit_mask+0x7f86d6>
+ 222:	8f b7       	in	r24, 0x3f	; 63
+ 224:	8f 93       	push	r24
+ 226:	ef 93       	push	r30
+ 228:	ff 93       	push	r31
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:950
+        [MIINC]  "M" ((0x0000 - MILLIS_INC) & 0xFF),
+        [MINCD]  "M" ((0xFFFF - MILLIS_INC) & 0xFF)
+      );
+  */
+
+      __asm__ __volatile__(
+ 22a:	e0 e0       	ldi	r30, 0x00	; 0
+ 22c:	f8 e3       	ldi	r31, 0x38	; 56
+ 22e:	9f 93       	push	r25
+ 230:	68 94       	set
+ 232:	8f ef       	ldi	r24, 0xFF	; 255
+ 234:	0f c0       	rjmp	.+30     	; 0x254 <sub4>
+
+00000236 <ovf_end>:
+ 236:	e8 94       	clt
+ 238:	84 81       	ldd	r24, Z+4	; 0x04
+ 23a:	95 81       	ldd	r25, Z+5	; 0x05
+ 23c:	8c 5e       	subi	r24, 0xEC	; 236
+ 23e:	9f 4f       	sbci	r25, 0xFF	; 255
+ 240:	84 83       	std	Z+4, r24	; 0x04
+ 242:	95 83       	std	Z+5, r25	; 0x05
+ 244:	88 5e       	subi	r24, 0xE8	; 232
+ 246:	93 40       	sbci	r25, 0x03	; 3
+ 248:	10 f0       	brcs	.+4      	; 0x24e <higher>
+ 24a:	8f ef       	ldi	r24, 0xFF	; 255
+ 24c:	03 c0       	rjmp	.+6      	; 0x254 <sub4>
+
+0000024e <higher>:
+ 24e:	84 83       	std	Z+4, r24	; 0x04
+ 250:	95 83       	std	Z+5, r25	; 0x05
+ 252:	8e ef       	ldi	r24, 0xFE	; 254
+
+00000254 <sub4>:
+ 254:	90 81       	ld	r25, Z
+ 256:	98 1b       	sub	r25, r24
+ 258:	91 93       	st	Z+, r25
+ 25a:	90 81       	ld	r25, Z
+ 25c:	9f 4f       	sbci	r25, 0xFF	; 255
+ 25e:	91 93       	st	Z+, r25
+ 260:	90 81       	ld	r25, Z
+ 262:	9f 4f       	sbci	r25, 0xFF	; 255
+ 264:	91 93       	st	Z+, r25
+ 266:	90 81       	ld	r25, Z
+ 268:	9f 4f       	sbci	r25, 0xFF	; 255
+ 26a:	91 93       	st	Z+, r25
+ 26c:	26 f3       	brts	.-56     	; 0x236 <ovf_end>
+
+0000026e <sub_end>:
+ 26e:	9f 91       	pop	r25
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:1012
+        [MINCD]  "M" ((0xFFFF - MILLIS_INC) & 0xFF)
+      );
+    #endif /* (defined(MILLIS_USE_TIMERB0) || defined(MILLIS_USE_TIMERB1) || defined(MILLIS_USE_TIMERB2) || defined(MILLIS_USE_TIMERB3) || defined(MILLIS_USE_TIMERB4)) */
+    // Common ISR Epilogue for TCA, TCB and TCD, popping register in reverse Order
+    // 6 words, 14 clocks
+    __asm__ __volatile__(
+ 270:	ff 91       	pop	r31
+ 272:	ef 91       	pop	r30
+ 274:	8f 91       	pop	r24
+ 276:	8f bf       	out	0x3f, r24	; 63
+ 278:	8f 91       	pop	r24
+ 27a:	18 95       	reti
+
+0000027c <main>:
+main():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:460
+  #if (CLOCK_SOURCE == 0)
+    #if (defined(CLOCK_TUNE_INTERNAL))
+      tune_internal(); // Will be inlined as only called once. Just too long and ugly to put two implementations in middle of this.
+    #else
+      #if defined(_MCLK_CTRLB) && defined(F_CPU) && defined(_MAIN_CLOCK_PRESCALER)
+        _PROTECTED_WRITE(CLKCTRL_MCLKCTRLB,_MCLK_CTRLB);
+ 27c:	88 ed       	ldi	r24, 0xD8	; 216
+ 27e:	90 e0       	ldi	r25, 0x00	; 0
+ 280:	84 bf       	out	0x34, r24	; 52
+ 282:	90 93 61 00 	sts	0x0061, r25	; 0x800061 <digital_pin_to_bit_mask+0x7f7caa>
+init_ADC0():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:552
+
+
+/********************************* ADC ****************************************/
+void __attribute__((weak)) init_ADC0() {
+  ADC_t* pADC;
+  _fastPtr_d(pADC, &ADC0);
+ 286:	e0 e0       	ldi	r30, 0x00	; 0
+ 288:	f6 e0       	ldi	r31, 0x06	; 6
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:573
+   **************************************************************************/
+    //                              30 MHz / 32 = 937 kHz,  32 MHz / 32 =  1 MHz.
+    #if   F_CPU   > 24000000     // 24 MHz / 16 = 1.5 MHz,  25 MHz / 32 =  780 kHz
+      pADC->CTRLC  = ADC_PRESC_DIV32_gc | ADC_REFSEL_VDDREF_gc | ADC_SAMPCAP_bm;
+    #elif F_CPU  >= 12000000    // 16 MHz / 16 = 1.0 MHz,  20 MHz / 16 = 1.25 MHz
+      pADC->CTRLC  = ADC_PRESC_DIV16_gc | ADC_REFSEL_VDDREF_gc | ADC_SAMPCAP_bm;
+ 28a:	83 e5       	ldi	r24, 0x53	; 83
+ 28c:	82 83       	std	Z+2, r24	; 0x02
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:586
+    #if   (F_CPU == 6000000 || F_CPU == 12000000 || F_CPU == 24000000 || F_CPU ==25000000)
+      pADC->SAMPCTRL = (7); // 9 ADC clocks, 12 us
+    #elif (F_CPU == 5000000 || F_CPU == 10000000 || F_CPU == 20000000)
+      pADC->SAMPCTRL = (13);   // 15 ADC clock,s 12 us
+    #else
+      pADC->SAMPCTRL = (10); // 12 ADC clocks, 12 us
+ 28e:	8a e0       	ldi	r24, 0x0A	; 10
+ 290:	85 83       	std	Z+5, r24	; 0x05
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:588
+    #endif
+    pADC->CTRLD    = ADC_INITDLY_DLY16_gc;
+ 292:	80 e2       	ldi	r24, 0x20	; 32
+ 294:	83 83       	std	Z+3, r24	; 0x03
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:589
+    pADC->CTRLA    = ADC_ENABLE_bm;
+ 296:	81 e0       	ldi	r24, 0x01	; 1
+ 298:	80 83       	st	Z, r24
+init_TCA0():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:680
+
+void __attribute__((weak)) init_TCA0() {
+  /*  TYPE A TIMER   */
+  #if !defined(TCA_BUFFERED_3PIN)
+    #if defined(PORTMUX_CTRLC)
+      PORTMUX.CTRLC = TCA_PORTMUX;
+ 29a:	10 92 02 02 	sts	0x0202, r1	; 0x800202 <digital_pin_to_bit_mask+0x7f7e4b>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:684
+    #else
+      PORTMUX.TCAROUTEA = TCA_PORTMUX;
+    #endif
+    TCA0.SPLIT.CTRLD   = TCA_SPLIT_SPLITM_bm;
+ 29e:	80 93 03 0a 	sts	0x0A03, r24	; 0x800a03 <digital_pin_to_bit_mask+0x7f864c>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:685
+    TCA0.SPLIT.LPER    = PWM_TIMER_PERIOD;
+ 2a2:	9e ef       	ldi	r25, 0xFE	; 254
+ 2a4:	90 93 26 0a 	sts	0x0A26, r25	; 0x800a26 <digital_pin_to_bit_mask+0x7f866f>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:686
+    TCA0.SPLIT.HPER    = PWM_TIMER_PERIOD;
+ 2a8:	90 93 27 0a 	sts	0x0A27, r25	; 0x800a27 <digital_pin_to_bit_mask+0x7f8670>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:687
+    TCA0.SPLIT.CTRLA   = (_TIMERA_PRESCALER | TCA_SPLIT_ENABLE_bm);
+ 2ac:	9b e0       	ldi	r25, 0x0B	; 11
+ 2ae:	90 93 00 0a 	sts	0x0A00, r25	; 0x800a00 <digital_pin_to_bit_mask+0x7f8649>
+init_millis():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:345
+      #else
+        TCA0.SINGLE.INTCTRL = TCA_SINGLE_OVF_bm;
+      #endif
+    #elif defined(MILLIS_USE_TIMERD0)
+      TCD_t* pTCD;
+      _fastPtr_d(pTCD, &TCD0);
+ 2b2:	e0 e8       	ldi	r30, 0x80	; 128
+ 2b4:	fa e0       	ldi	r31, 0x0A	; 10
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:346
+      pTCD->CMPBCLR        = TIME_TRACKING_TIMER_PERIOD; // essentially, this is TOP
+ 2b6:	2d ef       	ldi	r18, 0xFD	; 253
+ 2b8:	31 e0       	ldi	r19, 0x01	; 1
+ 2ba:	26 a7       	std	Z+46, r18	; 0x2e
+ 2bc:	37 a7       	std	Z+47, r19	; 0x2f
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:347
+      pTCD->CTRLB          = 0x00; // oneramp mode
+ 2be:	11 82       	std	Z+1, r1	; 0x01
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:348
+      pTCD->CTRLC          = 0x80;
+ 2c0:	90 e8       	ldi	r25, 0x80	; 128
+ 2c2:	92 83       	std	Z+2, r25	; 0x02
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:349
+      pTCD->INTCTRL        = 0x01; // enable interrupt
+ 2c4:	84 87       	std	Z+12, r24	; 0x0c
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:350
+      pTCD->CTRLA          = _TIMERD0_PRESCALER | 0x01; // set clock source and enable!
+ 2c6:	81 e1       	ldi	r24, 0x11	; 17
+ 2c8:	80 83       	st	Z, r24
+main():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/main.cpp:53
+ * just waiting for the DU-series now                                                           */
+int main() {
+  onBeforeInit(); // Emnpty callback called before init but after the .init stuff. First normal code executed
+  init(); // Interrupts are turned on just prior to init() returning.
+  initVariant();
+  if (!onAfterInit()) sei();  // enable interrupts.
+ 2ca:	78 94       	sei
+ 2cc:	93 e9       	ldi	r25, 0x93	; 147
+ 2ce:	e9 2e       	mov	r14, r25
+ 2d0:	93 e8       	ldi	r25, 0x83	; 131
+ 2d2:	f9 2e       	mov	r15, r25
+ 2d4:	08 e8       	ldi	r16, 0x88	; 136
+ 2d6:	13 e8       	ldi	r17, 0x83	; 131
+setup():
+/mnt/sdcard/Download/flasher/andruino/attiny1614/BlinkAllPins/BlinkAllPins.ino:16
+  }
+}
+
+void setup() {
+  for (size_t i = 0; i < blinkPinCount; ++i) {
+    digitalWrite(blinkPins[i], LOW);
+ 2d8:	d8 01       	movw	r26, r16
+ 2da:	cd 91       	ld	r28, X+
+ 2dc:	8d 01       	movw	r16, r26
+ 2de:	60 e0       	ldi	r22, 0x00	; 0
+ 2e0:	8c 2f       	mov	r24, r28
+ 2e2:	43 df       	rcall	.-378    	; 0x16a <digitalWrite>
+pinMode():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:44
+}
+
+void pinMode(uint8_t pin, uint8_t mode) {
+  check_valid_digital_pin(pin);         /* generate compile error if a constant that is not a valid pin is used as the pin */
+  check_valid_pin_mode(mode);           /* generate compile error if a constant that is not a valid pin mode is used as the mode */
+  uint8_t bit_mask = digitalPinToBitMask(pin);
+ 2e4:	cc 30       	cpi	r28, 0x0C	; 12
+ 2e6:	d8 f4       	brcc	.+54     	; 0x31e <main+0xa2>
+check_valid_digital_pin():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/Arduino.h:888
+ 2e8:	8c 2f       	mov	r24, r28
+ 2ea:	90 e0       	ldi	r25, 0x00	; 0
+pinMode():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:44
+ 2ec:	fc 01       	movw	r30, r24
+ 2ee:	e9 54       	subi	r30, 0x49	; 73
+ 2f0:	fc 47       	sbci	r31, 0x7C	; 124
+ 2f2:	20 81       	ld	r18, Z
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:45
+  if ((bit_mask == NOT_A_PIN) || (mode > INPUT_PULLUP)) {
+ 2f4:	2f 3f       	cpi	r18, 0xFF	; 255
+ 2f6:	99 f0       	breq	.+38     	; 0x31e <main+0xa2>
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:48
+    return;                             /* ignore invalid pins passed at runtime */
+  }
+  volatile uint8_t * port_base = (volatile uint8_t *) (uint16_t) ((&PORTA) + digitalPinToPort(pin));
+ 2f8:	fc 01       	movw	r30, r24
+ 2fa:	e5 55       	subi	r30, 0x55	; 85
+ 2fc:	fc 47       	sbci	r31, 0x7C	; 124
+ 2fe:	e0 81       	ld	r30, Z
+ 300:	b0 e2       	ldi	r27, 0x20	; 32
+ 302:	eb 9f       	mul	r30, r27
+ 304:	f0 01       	movw	r30, r0
+ 306:	11 24       	eor	r1, r1
+ 308:	fc 5f       	subi	r31, 0xFC	; 252
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:51
+  if (mode & 0x01) {
+    // OUTPUT mode, so write DIRSET with the mask.
+    *(port_base + 1) = bit_mask;
+ 30a:	21 83       	std	Z+1, r18	; 0x01
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:77
+  // then load with displacement 2 clocks. IFF the compiler puts this pointer into Y or Z, it is faster and smaller
+  // by 2 bytes and one clock. And let's hope it is, because the code above would suck too if it was in X.
+  // Handwritten assembly that exploited the knowledge that there will never be a carry would save 1 word and 1 clock.
+  // and could probably save at least several times that in initializing the port_base pointer. But if you're using
+  // pinMode you probably don't care.
+  port_base += (uint8_t) digitalPinToBitPosition(pin);
+ 30c:	81 56       	subi	r24, 0x61	; 97
+ 30e:	9c 47       	sbci	r25, 0x7C	; 124
+ 310:	dc 01       	movw	r26, r24
+ 312:	8c 91       	ld	r24, X
+ 314:	e8 0f       	add	r30, r24
+ 316:	f1 1d       	adc	r31, r1
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:78
+  bit_mask = *(port_base + 0x10);
+ 318:	80 89       	ldd	r24, Z+16	; 0x10
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:82
+  if (mode & 2) {
+    bit_mask |= 0x08;
+  } else {
+    bit_mask &= 0xF7;
+ 31a:	87 7f       	andi	r24, 0xF7	; 247
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:84
+  }
+  *(port_base + 0x10) = bit_mask;
+ 31c:	80 8b       	std	Z+16, r24	; 0x10
+setup():
+/mnt/sdcard/Download/flasher/andruino/attiny1614/BlinkAllPins/BlinkAllPins.ino:15
+    digitalWrite(blinkPins[i], level);
+  }
+}
+
+void setup() {
+  for (size_t i = 0; i < blinkPinCount; ++i) {
+ 31e:	e0 16       	cp	r14, r16
+ 320:	f1 06       	cpc	r15, r17
+ 322:	d1 f6       	brne	.-76     	; 0x2d8 <main+0x5c>
+main():
+/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/main.cpp:53
+ 324:	c8 e8       	ldi	r28, 0x88	; 136
+ 326:	d3 e8       	ldi	r29, 0x83	; 131
+setAllPins():
+/mnt/sdcard/Download/flasher/andruino/attiny1614/BlinkAllPins/BlinkAllPins.ino:10
+const size_t blinkPinCount = sizeof(blinkPins) / sizeof(blinkPins[0]);
+const unsigned long halfPeriodMs = 200;
+
+void setAllPins(uint8_t level) {
+  for (size_t i = 0; i < blinkPinCount; ++i) {
+    digitalWrite(blinkPins[i], level);
+ 328:	61 e0       	ldi	r22, 0x01	; 1
+ 32a:	89 91       	ld	r24, Y+
+ 32c:	1e df       	rcall	.-452    	; 0x16a <digitalWrite>
+/mnt/sdcard/Download/flasher/andruino/attiny1614/BlinkAllPins/BlinkAllPins.ino:9
+};
+const size_t blinkPinCount = sizeof(blinkPins) / sizeof(blinkPins[0]);
+const unsigned long halfPeriodMs = 200;
+
+void setAllPins(uint8_t level) {
+  for (size_t i = 0; i < blinkPinCount; ++i) {
+ 32e:	0c 17       	cp	r16, r28
+ 330:	1d 07       	cpc	r17, r29
+/mnt/sdcard/Download/flasher/andruino/attiny1614/BlinkAllPins/BlinkAllPins.ino:23
+  }
+}
+
+void loop() {
+  setAllPins(HIGH);
+  delay(halfPeriodMs);
+ 332:	d1 f7       	brne	.-12     	; 0x328 <main+0xac>
+loop():
+ 334:	ed de       	rcall	.-550    	; 0x110 <delay.constprop.0>
+ 336:	88 e8       	ldi	r24, 0x88	; 136
+ 338:	e8 2e       	mov	r14, r24
+ 33a:	83 e8       	ldi	r24, 0x83	; 131
+ 33c:	f8 2e       	mov	r15, r24
+setAllPins():
+/mnt/sdcard/Download/flasher/andruino/attiny1614/BlinkAllPins/BlinkAllPins.ino:10
+const size_t blinkPinCount = sizeof(blinkPins) / sizeof(blinkPins[0]);
+const unsigned long halfPeriodMs = 200;
+
+void setAllPins(uint8_t level) {
+  for (size_t i = 0; i < blinkPinCount; ++i) {
+    digitalWrite(blinkPins[i], level);
+ 33e:	60 e0       	ldi	r22, 0x00	; 0
+ 340:	f7 01       	movw	r30, r14
+ 342:	81 91       	ld	r24, Z+
+ 344:	7f 01       	movw	r14, r30
+ 346:	11 df       	rcall	.-478    	; 0x16a <digitalWrite>
+/mnt/sdcard/Download/flasher/andruino/attiny1614/BlinkAllPins/BlinkAllPins.ino:9
+};
+const size_t blinkPinCount = sizeof(blinkPins) / sizeof(blinkPins[0]);
+const unsigned long halfPeriodMs = 200;
+
+void setAllPins(uint8_t level) {
+  for (size_t i = 0; i < blinkPinCount; ++i) {
+ 348:	ec 16       	cp	r14, r28
+ 34a:	fd 06       	cpc	r15, r29
+ 34c:	c1 f7       	brne	.-16     	; 0x33e <main+0xc2>
+loop():
+/mnt/sdcard/Download/flasher/andruino/attiny1614/BlinkAllPins/BlinkAllPins.ino:25
+
+void loop() {
+  setAllPins(HIGH);
+  delay(halfPeriodMs);
+  setAllPins(LOW);
+  delay(halfPeriodMs);
+ 34e:	e0 de       	rcall	.-576    	; 0x110 <delay.constprop.0>
+ 350:	e9 cf       	rjmp	.-46     	; 0x324 <main+0xa8>
+
+00000352 <__muluhisi3>:
+__muluhisi3():
+ 352:	09 d0       	rcall	.+18     	; 0x366 <__umulhisi3>
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:627
+ 354:	a5 9f       	mul	r26, r21
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:628
+ 356:	90 0d       	add	r25, r0
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:629
+ 358:	b4 9f       	mul	r27, r20
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:630
+ 35a:	90 0d       	add	r25, r0
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:631
+ 35c:	a4 9f       	mul	r26, r20
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:632
+ 35e:	80 0d       	add	r24, r0
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:633
+ 360:	91 1d       	adc	r25, r1
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:634
+ 362:	11 24       	eor	r1, r1
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:635
+ 364:	08 95       	ret
+
+00000366 <__umulhisi3>:
+__umulhisi3():
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:564
+ 366:	a2 9f       	mul	r26, r18
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:565
+ 368:	b0 01       	movw	r22, r0
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:566
+ 36a:	b3 9f       	mul	r27, r19
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:567
+ 36c:	c0 01       	movw	r24, r0
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:568
+ 36e:	a3 9f       	mul	r26, r19
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:573
+ 370:	70 0d       	add	r23, r0
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:574
+ 372:	81 1d       	adc	r24, r1
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:575
+ 374:	11 24       	eor	r1, r1
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:576
+ 376:	91 1d       	adc	r25, r1
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:580
+ 378:	b2 9f       	mul	r27, r18
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:581
+ 37a:	70 0d       	add	r23, r0
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:582
+ 37c:	81 1d       	adc	r24, r1
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:583
+ 37e:	11 24       	eor	r1, r1
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:584
+ 380:	91 1d       	adc	r25, r1
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:585
+ 382:	08 95       	ret
+
+00000384 <_exit>:
+exit():
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2278
+ 384:	f8 94       	cli
+
+00000386 <__stop_program>:
+__stop_program():
+/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2280
+ 386:	ff cf       	rjmp	.-2      	; 0x386 <__stop_program>

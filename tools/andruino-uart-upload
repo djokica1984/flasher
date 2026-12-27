@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Experimental, unverified addressed-node uploader. Do not use on hardware."""
+
+import argparse
+import binascii
+import hashlib
+import json
+import re
+import subprocess
+import sys
+import zlib
+from pathlib import Path
+
+APP_START = 0x1000
+APP_END = 0x4000
+PAGE = 64
+CHUNK = 16
+RESPONSE = re.compile(r"^(cli-\S+) SERIAL_RESPONSE (.+)$", re.MULTILINE)
+
+
+def check_manifest(path, image_path, node):
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) or manifest.get("format") != 1 or \
+       manifest.get("mcu") != "attiny1614" or manifest.get("node") != node:
+        raise ValueError("manifest does not match the requested node or MCU")
+    digest = hashlib.sha256(image_path.read_bytes()).hexdigest()
+    if manifest.get("application_sha256") != digest:
+        raise ValueError("application HEX does not match its manifest")
+
+
+def load_hex(path):
+    data = {}
+    base = 0
+    eof = False
+    start_record = False
+    for number, line in enumerate(path.read_text(encoding="ascii").splitlines(), 1):
+        if eof or not re.fullmatch(r":[0-9A-Fa-f]+", line):
+            raise ValueError(f"line {number}: unexpected record")
+        try:
+            record = bytes.fromhex(line[1:])
+        except ValueError as exc:
+            raise ValueError(f"line {number}: invalid hex") from exc
+        if len(record) < 5 or len(record) != record[0] + 5 or sum(record) & 0xFF:
+            raise ValueError(f"line {number}: invalid record length or checksum")
+        count = record[0]
+        address = (record[1] << 8) | record[2]
+        kind = record[3]
+        payload = record[4:-1]
+        if kind == 0:
+            for offset, value in enumerate(payload):
+                position = base + address + offset
+                if not APP_START <= position < APP_END or position in data:
+                    raise ValueError(f"line {number}: overlapping or out-of-range data")
+                data[position] = value
+        elif kind == 1 and count == 0 and address == 0:
+            eof = True
+        elif kind in (2, 4) and count == 2 and address == 0:
+            base = int.from_bytes(payload, "big") << (4 if kind == 2 else 16)
+        elif kind in (3, 5) and count == 4 and address == 0 and not start_record:
+            start = (int.from_bytes(payload[:2], "big") * 16 +
+                     int.from_bytes(payload[2:], "big")) if kind == 3 else int.from_bytes(payload, "big")
+            if start != APP_START:
+                raise ValueError(f"line {number}: unexpected start address")
+            start_record = True
+        else:
+            raise ValueError(f"line {number}: unsupported record")
+    if not eof or APP_START not in data or APP_START + 1 not in data:
+        raise ValueError("missing EOF or application reset vector")
+    if data[APP_START] == data[APP_START + 1] == 0xFF:
+        raise ValueError("application reset vector is erased")
+    length = ((max(data) - APP_START + 1 + PAGE - 1) // PAGE) * PAGE
+    return bytes(data.get(APP_START + i, 0xFF) for i in range(length))
+
+
+def exchange(command, usb):
+    args = ["andruino-flash", "serial"]
+    if usb:
+        args += ["--usb-device", usb]
+    args += ["--baud", "19200"]
+    result = subprocess.run(args + [command], text=True, capture_output=True, check=False)
+    responses = RESPONSE.findall(result.stdout)
+    if len(responses) != 1:
+        raise RuntimeError(f"serial command failed: {result.stdout.strip()} {result.stderr.strip()}")
+    request_id, response = responses[0]
+    terminal = re.findall(rf"^{re.escape(request_id)} (RESULT success|ERROR(?: .*)?)\s*$",
+                          result.stdout, re.MULTILINE)
+    if result.returncode and response == "ERR node response timeout" and \
+       terminal == ["ERROR ERR node response timeout"]:
+        raise TimeoutError(response)
+    if result.returncode or terminal != ["RESULT success"] or \
+       response.startswith(("ERR ", "ERROR ")):
+        raise RuntimeError(f"serial command failed: {result.stdout.strip()} {result.stderr.strip()}")
+    return response
+
+
+def frame(node, prefix, usb):
+    request = f"B{node} {prefix}"
+    crc = binascii.crc_hqx(request.encode("ascii"), 0xFFFF)
+    response = exchange(f"{request} {crc:04X}", usb)
+    match = re.fullmatch(r"(.+) ([0-9A-F]{4})", response)
+    if not match or binascii.crc_hqx(match.group(1).encode("ascii"), 0xFFFF) != int(match.group(2), 16):
+        raise RuntimeError(f"invalid bootloader response checksum: {response}")
+    return match.group(1)
+
+
+def upload(node, image, usb):
+    try:
+        response = exchange(f"{node} BOOT", usb)
+        if response != f"NODE {node} BOOT READY":
+            raise RuntimeError(f"unexpected boot-entry response: {response}")
+    except TimeoutError:
+        pass
+    response = frame(node, "I", usb)
+    if response not in (f"B{node} OK I V", f"B{node} OK I I"):
+        raise RuntimeError(f"unexpected bootloader identity: {response}")
+    crc = zlib.crc32(image)
+    response = frame(node, f"B {len(image):04X} {crc:08X}", usb)
+    if response != f"B{node} OK B":
+        raise RuntimeError(f"begin rejected: {response}")
+    for offset in range(0, len(image), CHUNK):
+        response = frame(node, f"W {offset:04X} {image[offset:offset + CHUNK].hex().upper()}", usb)
+        if response != f"B{node} OK W {offset + CHUNK:04X}":
+            raise RuntimeError(f"write rejected at {offset:04X}: {response}")
+        print(f"\r{offset + CHUNK}/{len(image)} bytes", end="", flush=True)
+    print()
+    response = frame(node, "C", usb)
+    if response != f"B{node} OK C":
+        raise RuntimeError(f"commit rejected: {response}")
+    print("Upload committed; node restart requested.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--node", type=int, choices=range(1, 8), required=True)
+    parser.add_argument("--usb-device")
+    parser.add_argument("--manifest", type=Path, required=True,
+                        help="build manifest for the selected node")
+    parser.add_argument("--unsafe-experimental", action="store_true",
+                        help="acknowledge that this implementation is unverified and not ready for hardware")
+    parser.add_argument("hex", type=Path)
+    args = parser.parse_args()
+    if not args.unsafe_experimental:
+        parser.error("unverified prototype: hardware use is not supported")
+    try:
+        check_manifest(args.manifest, args.hex, args.node)
+        image = load_hex(args.hex)
+        upload(args.node, image, args.usb_device)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

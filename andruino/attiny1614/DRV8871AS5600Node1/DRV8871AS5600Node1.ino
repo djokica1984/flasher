@@ -5,7 +5,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef ANDRUINO_UART_BOOT
+#include <EEPROM.h>
+#if !defined(ANDRUINO_UART_NODE_ADDRESS) || ANDRUINO_UART_NODE_ADDRESS < 1 || ANDRUINO_UART_NODE_ADDRESS > 7
+#error "ANDRUINO_UART_NODE_ADDRESS must be 1 through 7"
+#endif
+const uint8_t NODE_ADDRESS = ANDRUINO_UART_NODE_ADDRESS;
+#else
 const uint8_t NODE_ADDRESS = 1;
+#endif
 const uint8_t UPDI_GATE_PIN = PIN_PB0;
 const uint8_t BUS_TX_PIN = PIN_PB2;
 const uint8_t STATUS_LED_PIN = PIN_PA5;
@@ -345,6 +353,20 @@ void handleCommand(char *line) {
   char *command = strtok(line, " \t"); char *argument = strtok(NULL, " \t");
   if (!command) { responseHeader(F("ERR COMMAND")); finishResponse(); return; }
   if (!strcmp(command, "PING") && !argument) { responseHeader(F("PONG")); finishResponse(); return; }
+#ifdef ANDRUINO_UART_BOOT
+  if (!strcmp(command, "BOOT") && !argument) {
+    if (motorDirection != MOTOR_OFF || motionState != MOTION_IDLE || valveOn) {
+      responseHeader(F("ERR STOP OUTPUTS FIRST")); finishResponse(); return;
+    }
+    EEPROM.update(247, 0x42);
+    if (EEPROM.read(247) != 0x42) {
+      responseHeader(F("ERR BOOT REQUEST")); finishResponse(); return;
+    }
+    responseHeader(F("BOOT READY")); finishResponse();
+    _PROTECTED_WRITE(RSTCTRL.SWRR, 1);
+    return;
+  }
+#endif
   if (!strcmp(command, "VERSION") && !argument) { responseHeader(F("VERSION ATTINY1614-DRV8871-AS5600-1")); finishResponse(); return; }
   if (!strcmp(command, "VDD") && !argument) { sendSupplyVoltage(); return; }
   if (!strcmp(command, "UPDI") && argument && !strtok(NULL, " \t") &&
@@ -402,6 +424,23 @@ void handleCommand(char *line) {
       responseHeader(F("BLINK ")); Serial.print(blinkIntervalMs); finishResponse(); return;
     }
   }
+#ifdef ANDRUINO_UART_BOOT
+  if (!strcmp(command, "VALVE") && argument && !strcmp(argument, "PULSE")) {
+    uint16_t duration;
+    char *durationText = strtok(NULL, " \t");
+    if (!parseUnsigned(durationText, 1, MAX_VALVE_ON_MS, duration) ||
+        strtok(NULL, " \t")) {
+      responseHeader(F("ERR PULSE DURATION")); finishResponse(); return;
+    }
+    if (valveOn || motorDirection != MOTOR_OFF || motionState != MOTION_IDLE) {
+      responseHeader(F("ERR BUSY")); finishResponse(); return;
+    }
+    setValve(true);
+    delay(duration);
+    setValve(false);
+    responseHeader(F("VALVE PULSE DONE MS ")); Serial.print(duration); finishResponse(); return;
+  }
+#endif
   if (!strcmp(command, "VALVE") && argument && !strtok(NULL, " \t") && (!strcmp(argument, "ON") || !strcmp(argument, "OFF"))) {
     const bool turnOn = !strcmp(argument, "ON");
     if (turnOn && (motorDirection != MOTOR_OFF || motionState != MOTION_IDLE)) {
@@ -508,7 +547,11 @@ void setup() {
   updateUpdiGate();
   releaseI2cLine(AS5600_SDA_PIN);
   releaseI2cLine(AS5600_SCL_PIN);
+#ifdef ANDRUINO_UART_BOOT
+  Serial.begin(LINK_BAUD, SERIAL_8N1 | SERIAL_RX_ONLY);
+#else
   Serial.begin(LINK_BAUD);
+#endif
   releaseBus();
   encoderAvailable = readAs5600RawAngle(lastRawAngle);
   encoderInitialized = encoderAvailable;
@@ -528,7 +571,16 @@ void loop() {
     if (character == '\n') {
       if (!overflow && length) {
         line[length] = 0; char *address = strtok(line, " \t");
+#ifdef ANDRUINO_UART_BOOT
+        if (address && address[0] == '0' + NODE_ADDRESS && address[1] == '\0' &&
+            address + strlen(address) < line + length) {
+          char *commandLine = address + strlen(address) + 1;
+          while (*commandLine == ' ' || *commandLine == '\t') ++commandLine;
+          if (*commandLine) handleCommand(commandLine);
+        }
+#else
         if (address && atoi(address) == NODE_ADDRESS) { char *commandLine = address + strlen(address) + 1; while (*commandLine == ' ' || *commandLine == '\t') ++commandLine; handleCommand(commandLine); }
+#endif
       }
       length = 0; overflow = false; releaseBus();
     } else if (character != '\r') {

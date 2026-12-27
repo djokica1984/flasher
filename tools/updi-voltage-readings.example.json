@@ -1,0 +1,17 @@
+{
+  "captured_at": "2026-12-27 09:33:40-09:38:59 UTC",
+  "readings": [
+    {"channel": "A6", "label": "target VDD on", "adc": 1021},
+    {"channel": "A7", "label": "UPDI driven high", "adc": 298},
+    {"channel": "A7", "label": "UPDI driven low", "adc": 0},
+    {"channel": "A7", "label": "HV pulse single sample", "adc": 857},
+    {"channel": "A7", "label": "UPDI isolated", "adc": 0},
+    {"channel": "A7", "label": "UPDI D6 high impedance", "adc": 0},
+    {"channel": "A7", "label": "HV test power off", "adc": 0},
+    {"channel": "A7", "label": "HV test before pulse", "adc": 1},
+    {"channel": "A7", "label": "HV test early release sample", "adc": 39},
+    {"channel": "A7", "label": "HV test post pulse", "adc": 11},
+    {"channel": "A6", "label": "target VDD after HV test", "adc": 1021},
+    {"channel": "A7", "label": "UPDI idle after HV test", "adc": 1}
+  ]
+}

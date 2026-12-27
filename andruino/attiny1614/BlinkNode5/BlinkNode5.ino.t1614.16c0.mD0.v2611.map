@@ -1,0 +1,233 @@
+
+
+Symbols from /root/.cache/arduino/sketches/32127CC586DDCE53D50C6BDD7A4E34FB/BlinkNode5.ino.elf:
+
+Name                  Value   Class        Type         Size     Line  Section
+
+__TEXT_REGION_ORIGIN__|00000000|   W  |            NOTYPE|        |     |*ABS*
+__heap_end          |00000000|   W  |            NOTYPE|        |     |*ABS*
+__tmp_reg__         |00000000|   a  |            NOTYPE|        |     |*ABS*
+__tmp_reg__         |00000000|   a  |            NOTYPE|        |     |*ABS*
+__tmp_reg__         |00000000|   a  |            NOTYPE|        |     |*ABS*
+__vector_default    |00000000|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:61
+__vectors           |00000000|   T  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:61
+__zero_reg__        |00000001|   a  |            NOTYPE|        |     |*ABS*
+__zero_reg__        |00000001|   a  |            NOTYPE|        |     |*ABS*
+__zero_reg__        |00000001|   a  |            NOTYPE|        |     |*ABS*
+__FUSE_REGION_LENGTH__|0000000a|   A  |            NOTYPE|        |     |*ABS*
+__CCP__             |00000034|   a  |            NOTYPE|        |     |*ABS*
+__CCP__             |00000034|   a  |            NOTYPE|        |     |*ABS*
+__CCP__             |00000034|   a  |            NOTYPE|        |     |*ABS*
+__SP_L__            |0000003d|   a  |            NOTYPE|        |     |*ABS*
+__SP_L__            |0000003d|   a  |            NOTYPE|        |     |*ABS*
+__SP_L__            |0000003d|   a  |            NOTYPE|        |     |*ABS*
+__SP_H__            |0000003e|   a  |            NOTYPE|        |     |*ABS*
+__SP_H__            |0000003e|   a  |            NOTYPE|        |     |*ABS*
+__SP_H__            |0000003e|   a  |            NOTYPE|        |     |*ABS*
+__SREG__            |0000003f|   a  |            NOTYPE|        |     |*ABS*
+__SREG__            |0000003f|   a  |            NOTYPE|        |     |*ABS*
+__SREG__            |0000003f|   a  |            NOTYPE|        |     |*ABS*
+(anonymous namespace)::sendResponse(__FlashStringHelper const*)::__c|0000007c|   t  |            OBJECT|00000006|     |.text
+__trampolines_end   |0000007c|   T  |            NOTYPE|        |     |.text
+__trampolines_start |0000007c|   T  |            NOTYPE|        |     |.text
+_ZZN12_GLOBAL__N_110sendStatusEvE3__c__15_|00000082|   t  |            OBJECT|00000004|     |.text
+_ZZN12_GLOBAL__N_110sendStatusEvE3__c__14_|00000086|   t  |            OBJECT|00000003|     |.text
+_ZZN12_GLOBAL__N_110sendStatusEvE3__c__12_|00000089|   t  |            OBJECT|00000004|     |.text
+_ZZN12_GLOBAL__N_110sendStatusEvE3__c__11_|0000008d|   t  |            OBJECT|00000003|     |.text
+_ZZN12_GLOBAL__N_110sendStatusEvE3__c__13_|00000090|   t  |            OBJECT|00000004|     |.text
+(anonymous namespace)::sendStatus()::__c|00000094|   t  |            OBJECT|00000008|     |.text
+(anonymous namespace)::sendStatus()::__c|0000009c|   t  |            OBJECT|00000004|     |.text
+(anonymous namespace)::sendStatus()::__c|000000a0|   t  |            OBJECT|00000008|     |.text
+_ZZN12_GLOBAL__N_110sendStatusEvE3__c__10_|000000a8|   t  |            OBJECT|00000004|     |.text
+(anonymous namespace)::sendStatus()::__c|000000ac|   t  |            OBJECT|00000004|     |.text
+(anonymous namespace)::sendStatus()::__c|000000b0|   t  |            OBJECT|00000003|     |.text
+(anonymous namespace)::sendStatus()::__c|000000b3|   t  |            OBJECT|00000004|     |.text
+(anonymous namespace)::sendStatus()::__c|000000b7|   t  |            OBJECT|00000006|     |.text
+(anonymous namespace)::sendStatus()::__c|000000bd|   t  |            OBJECT|00000005|     |.text
+(anonymous namespace)::sendStatus()::__c|000000c2|   t  |            OBJECT|00000004|     |.text
+(anonymous namespace)::sendStatus()::__c|000000c6|   t  |            OBJECT|00000009|     |.text
+(anonymous namespace)::sendStatus()::__c|000000cf|   t  |            OBJECT|00000006|     |.text
+(anonymous namespace)::sendSupplyVoltage()::__c|000000d5|   t  |            OBJECT|00000004|     |.text
+(anonymous namespace)::sendSupplyVoltage()::__c|000000d9|   t  |            OBJECT|00000006|     |.text
+(anonymous namespace)::sendSupplyVoltage()::__c|000000df|   t  |            OBJECT|00000006|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__30_|000000e5|   t  |            OBJECT|0000000c|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__29_|000000f1|   t  |            OBJECT|00000008|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__28_|000000f9|   t  |            OBJECT|00000006|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__27_|000000ff|   t  |            OBJECT|00000008|     |.text
+__EEPROM_REGION_LENGTH__|00000100|   A  |            NOTYPE|        |     |*ABS*
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__26_|00000107|   t  |            OBJECT|00000007|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__25_|0000010e|   t  |            OBJECT|00000010|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__24_|0000011e|   t  |            OBJECT|0000000a|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__23_|00000128|   t  |            OBJECT|00000009|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__22_|00000131|   t  |            OBJECT|00000004|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__21_|00000135|   t  |            OBJECT|00000003|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__18_|00000138|   t  |            OBJECT|00000008|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__19_|00000140|   t  |            OBJECT|00000004|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__17_|00000144|   t  |            OBJECT|00000008|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__20_|0000014c|   t  |            OBJECT|00000008|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__16_|00000154|   t  |            OBJECT|0000000f|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__15_|00000163|   t  |            OBJECT|00000006|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__14_|00000169|   t  |            OBJECT|0000000d|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__13_|00000176|   t  |            OBJECT|00000008|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__12_|0000017e|   t  |            OBJECT|00000006|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__11_|00000184|   t  |            OBJECT|0000000a|     |.text
+_ZZN12_GLOBAL__N_116handleBusCommandEPcE3__c__10_|0000018e|   t  |            OBJECT|0000000a|     |.text
+(anonymous namespace)::handleBusCommand(char*)::__c|00000198|   t  |            OBJECT|00000009|     |.text
+(anonymous namespace)::handleBusCommand(char*)::__c|000001a1|   t  |            OBJECT|0000001c|     |.text
+(anonymous namespace)::handleBusCommand(char*)::__c|000001bd|   t  |            OBJECT|0000000d|     |.text
+(anonymous namespace)::handleBusCommand(char*)::__c|000001ca|   t  |            OBJECT|00000009|     |.text
+(anonymous namespace)::handleBusCommand(char*)::__c|000001d3|   t  |            OBJECT|00000021|     |.text
+(anonymous namespace)::handleBusCommand(char*)::__c|000001f4|   t  |            OBJECT|0000000b|     |.text
+(anonymous namespace)::handleBusCommand(char*)::__c|000001ff|   t  |            OBJECT|0000000a|     |.text
+(anonymous namespace)::handleBusCommand(char*)::__c|00000209|   t  |            OBJECT|0000000e|     |.text
+(anonymous namespace)::handleBusCommand(char*)::__c|00000217|   t  |            OBJECT|0000000d|     |.text
+(anonymous namespace)::handleBusCommand(char*)::__c|00000224|   t  |            OBJECT|00000022|     |.text
+(anonymous namespace)::handleBusCommand(char*)::__c|00000246|   t  |            OBJECT|00000005|     |.text
+__ctors_start       |0000024c|   T  |            NOTYPE|        |     |.text
+__ctors_end         |0000024e|   T  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:230
+__dtors_end         |0000024e|   T  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:230
+__dtors_start       |0000024e|   T  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:230
+__init              |0000024e|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:230
+_initThreeStuff()   |0000025a|   T  |              FUNC|00000018|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/main.cpp:149
+__do_clear_bss      |00000272|   T  |            NOTYPE|00000010|     |.text	/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2441
+.do_clear_bss_loop  |0000027a|   t  |            NOTYPE|        |     |.text	/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2446
+.do_clear_bss_start |0000027c|   t  |            NOTYPE|        |     |.text	/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2448
+__do_copy_data      |00000282|   T  |            NOTYPE|00000016|     |.text	/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2409
+__do_global_ctors   |00000298|   T  |            NOTYPE|00000016|     |.text	/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2466
+__bad_interrupt     |000002b4|   T  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_1          |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_10         |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_11         |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_12         |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_13         |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_14         |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_16         |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_17         |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_18         |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_19         |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_2          |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_20         |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_21         |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_22         |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_23         |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_24         |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_25         |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_26         |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_3          |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_30         |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_4          |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_5          |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_6          |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_7          |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_8          |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+__vector_9          |000002b4|   W  |            NOTYPE|        |     |.text	../../../../crt1/gcrt1.S:209
+millis              |000002b6|   t  |              FUNC|00000018|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:162
+micros              |000002ce|   t  |              FUNC|0000005c|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:403
+delay.constprop.8   |0000032a|   t  |              FUNC|0000005a|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:233
+Print::write(unsigned char const*, unsigned int)|00000384|   t  |              FUNC|0000005a|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:235
+HardwareSerial::availableForWrite()|000003de|   t  |              FUNC|0000001e|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/api/Print.cpp:39
+HardwareSerial::read()|000003fc|   t  |              FUNC|00000028|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART.cpp:726
+__LOCK_REGION_LENGTH__|00000400|   A  |            NOTYPE|        |     |*ABS*
+__SIGNATURE_REGION_LENGTH__|00000400|   A  |            NOTYPE|        |     |*ABS*
+__USER_SIGNATURE_REGION_LENGTH__|00000400|   A  |            NOTYPE|        |     |*ABS*
+HardwareSerial::peek()|00000424|   t  |              FUNC|0000001c|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART.cpp:712
+HardwareSerial::available()|00000440|   t  |              FUNC|00000018|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART.cpp:701
+HardwareSerial::_poll_tx_data_empty()|00000458|   t  |              FUNC|0000003e|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART.cpp:693
+_poll_dre_done      |00000494|   t  |            NOTYPE|        |     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART.cpp:468
+HardwareSerial::write(unsigned char)|00000496|   t  |              FUNC|00000098|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART.cpp:477
+Print::print(__FlashStringHelper const*) [clone .constprop.19]|0000052e|   t  |              FUNC|00000034|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART.cpp:812
+HardwareSerial::flush()|00000562|   t  |              FUNC|00000028|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/api/Print.cpp:60
+EEPROMClass::update(unsigned char, unsigned char) [clone .isra.2]|0000058a|   t  |              FUNC|00000028|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/libraries/EEPROM/src/EEPROM.h:236
+Print::write(char const*) [clone .part.2] [clone .constprop.21]|000005b2|   t  |              FUNC|00000018|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/libraries/EEPROM/src/EEPROM.h:238
+Print::println(__FlashStringHelper const*) [clone .constprop.18]|000005ca|   t  |              FUNC|00000018|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/api/Print.cpp:113
+Print::printNumber(unsigned long, unsigned char) [clone .constprop.16]|000005e2|   t  |              FUNC|0000007a|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/api/Print.cpp:117
+Print::print(long, int) [clone .part.3] [clone .constprop.11]|0000065c|   t  |              FUNC|0000003e|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/api/Print.cpp:230
+Print::print(int, int) [clone .constprop.9]|0000069a|   t  |              FUNC|0000000c|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/api/Print.cpp:99
+analogRead.constprop.7|000006a6|   t  |              FUNC|0000002c|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/api/Print.cpp:95
+digitalWrite        |000006d2|   t  |              FUNC|000000ae|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:241
+(anonymous namespace)::updateFlashSelectPin()|00000780|   t  |              FUNC|0000001a|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:161
+(anonymous namespace)::setNodeLed(bool)|0000079a|   t  |              FUNC|00000008|     |.text	/storage/emulated/0/Download/flasher/andruino/attiny1614/libraries/AndruinoBusNode/src/attiny_bus_node.h:55
+(anonymous namespace)::updateBlink()|000007a2|   t  |              FUNC|000000b2|     |.text	/storage/emulated/0/Download/flasher/andruino/attiny1614/libraries/AndruinoBusNode/src/attiny_bus_node.h:43
+__DATA_REGION_LENGTH__|00000800|   A  |            NOTYPE|        |     |*ABS*
+pinMode             |00000854|   t  |              FUNC|0000004a|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_digital.c:41
+(anonymous namespace)::startTransmit()|0000089e|   t  |              FUNC|00000018|     |.text	/storage/emulated/0/Download/flasher/andruino/attiny1614/libraries/AndruinoBusNode/src/attiny_bus_node.h:64
+(anonymous namespace)::releaseBus()|000008b6|   t  |              FUNC|00000010|     |.text	/storage/emulated/0/Download/flasher/andruino/attiny1614/libraries/AndruinoBusNode/src/attiny_bus_node.h:60
+(anonymous namespace)::sendResponse(__FlashStringHelper const*)|000008c6|   t  |              FUNC|0000002a|     |.text	/storage/emulated/0/Download/flasher/andruino/attiny1614/libraries/AndruinoBusNode/src/attiny_bus_node.h:71
+__vector_15         |000008f0|   T  |              FUNC|00000062|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:835
+ovf_end             |0000090c|   t  |            NOTYPE|        |     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:950
+higher              |00000924|   t  |            NOTYPE|        |     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:950
+sub4                |0000092a|   t  |            NOTYPE|        |     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:950
+sub_end             |00000944|   t  |            NOTYPE|        |     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring_micros_ISR.h:950
+__vector_28         |00000952|   T  |              FUNC|0000000c|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART0.cpp:113
+__vector_27         |0000095e|   T  |              FUNC|0000000c|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART0.cpp:90
+__vector_29         |0000096a|   T  |              FUNC|0000000a|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART0.cpp:54
+_do_dre()           |00000974|   T  |              FUNC|0000005c|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART.cpp:301
+_do_dre             |00000974|   t  |            NOTYPE|        |     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART0.cpp:65
+_poll_dre           |00000984|   t  |            NOTYPE|        |     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART.cpp:384
+_done_dre_irq       |000009b2|   t  |            NOTYPE|        |     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART.cpp:384
+_do_rxc()           |000009d0|   T  |              FUNC|0000005a|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART.cpp:171
+_do_rxc             |000009d0|   t  |            NOTYPE|        |     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART.cpp:384
+_end_rxc            |00000a0e|   t  |            NOTYPE|        |     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART.cpp:249
+_buff_full_rxc      |00000a26|   t  |            NOTYPE|        |     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART.cpp:249
+_do_txc()           |00000a2a|   T  |              FUNC|00000032|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART.cpp:88
+_do_txc             |00000a2a|   t  |            NOTYPE|        |     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART.cpp:249
+_txc_flush_rx       |00000a3c|   t  |            NOTYPE|        |     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART.cpp:124
+main                |00000a5c|   T  |              FUNC|0000099c|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/main.cpp:49
+_GLOBAL__sub_I___vector_29|000013f8|   t  |              FUNC|0000002e|     |.text
+strtol              |00001426|   T  |              FUNC|00000224|     |.text	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/api/Stream.h:63
+isspace             |0000164a|   T  |            NOTYPE|        |     |.text
+strtok              |0000165a|   T  |              FUNC|00000006|     |.text
+strtok_r            |00001660|   T  |              FUNC|0000004e|     |.text
+__ctype_isfalse     |000016ae|   T  |            NOTYPE|        |     |.text
+__ctype_istrue      |000016b2|   T  |            NOTYPE|        |     |.text
+__mulsi3            |000016b4|   T  |            NOTYPE|0000001e|     |.text	/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:648
+__udivmodsi4        |000016d2|   T  |            NOTYPE|00000044|     |.text	/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:1638
+__udivmodsi4_loop   |000016de|   t  |            NOTYPE|        |     |.text	/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:1646
+__udivmodsi4_ep     |000016f8|   t  |            NOTYPE|        |     |.text	/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:1660
+__muluhisi3         |00001716|   T  |            NOTYPE|00000014|     |.text	/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:626
+__prologue_saves__  |0000172a|   T  |            NOTYPE|00000032|     |.text	/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2169
+__epilogue_restores__|0000175c|   T  |            NOTYPE|00000030|     |.text	/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2222
+__umulhisi3         |0000178c|   T  |            NOTYPE|0000001e|     |.text	/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:564
+__tablejump2__      |000017aa|   T  |            NOTYPE|0000000c|     |.text	/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2296
+strcmp              |000017b6|   T  |              FUNC|00000012|     |.text
+_exit               |000017c8|   T  |            NOTYPE|        |     |.text	/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2278
+exit                |000017c8|   W  |            NOTYPE|        |     |.text	/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2278
+__stop_program      |000017ca|   t  |            NOTYPE|        |     |.text	/home/admin/Arduino/toolchain-avr-special-master/gcc-build/avr/avrxmega3/libgcc/../../../../gcc/libgcc/config/avr/lib1funcs.S:2280
+_etext              |000017cc|   T  |            NOTYPE|        |     |.text
+__data_load_start   |000018b6|   A  |            NOTYPE|        |     |*ABS*
+__data_load_end     |000018ba|   A  |            NOTYPE|        |     |*ABS*
+__stack             |00003fff|   W  |            NOTYPE|        |     |*ABS*
+__TEXT_REGION_LENGTH__|00004000|   A  |            NOTYPE|        |     |*ABS*
+__RODATA_PM_OFFSET__|00008000|   A  |            NOTYPE|        |     |*ABS*
+vtable for HardwareSerial|000097cc|   r  |            OBJECT|00000012|     |.rodata
+_usart_pins         |000097de|   r  |            OBJECT|00000008|     |.rodata
+digital_pin_to_timer|000097e6|   r  |            OBJECT|0000000c|     |.rodata	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/variants/txy4/pins_arduino.h:311
+digital_pin_to_bit_position|000097f2|   r  |            OBJECT|0000000c|     |.rodata	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/variants/txy4/pins_arduino.h:273
+digital_pin_to_port |000097fe|   r  |            OBJECT|0000000c|     |.rodata	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/variants/txy4/pins_arduino.h:254
+digital_pin_to_bit_mask|0000980a|   r  |            OBJECT|0000000c|     |.rodata	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/variants/txy4/pins_arduino.h:292
+(anonymous namespace)::blinkIntervalMs|00803800|   d  |            OBJECT|00000002|     |.data
+__DATA_REGION_ORIGIN__|00803800|   A  |            NOTYPE|        |     |*ABS*
+__data_start        |00803800|   D  |            NOTYPE|        |     |.data
+(anonymous namespace)::ledBlinking|00803802|   d  |            OBJECT|00000001|     |.data
+(anonymous namespace)::motorStartedAt|00803804|   b  |            OBJECT|00000004|     |.bss
+__bss_start         |00803804|   B  |            NOTYPE|        |     |.bss
+__data_end          |00803804|   D  |            NOTYPE|        |     |.data
+_edata              |00803804|   D  |            NOTYPE|        |     |.data
+(anonymous namespace)::motorReverse|00803808|   b  |            OBJECT|00000001|     |.bss
+(anonymous namespace)::motorForward|00803809|   b  |            OBJECT|00000001|     |.bss
+(anonymous namespace)::motorDurationMs|0080380a|   b  |            OBJECT|00000002|     |.bss
+(anonymous namespace)::valveOn|0080380c|   b  |            OBJECT|00000001|     |.bss
+(anonymous namespace)::selectedNode|0080380d|   b  |            OBJECT|00000001|     |.bss
+(anonymous namespace)::lastBlinkAt|0080380e|   b  |            OBJECT|00000004|     |.bss
+(anonymous namespace)::ledOn|00803812|   b  |            OBJECT|00000001|     |.bss
+(anonymous namespace)::nodeMode|00803813|   b  |            OBJECT|00000002|     |.bss
+loop::line          |00803815|   b  |            OBJECT|00000020|     |.bss
+loop::length        |00803835|   b  |            OBJECT|00000001|     |.bss
+loop::overflow      |00803836|   b  |            OBJECT|00000001|     |.bss
+timingStruct        |00803837|   b  |            OBJECT|0000000a|     |.bss	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/wiring.c:67
+Serial0             |00803841|   b  |            OBJECT|00000091|     |.bss	/root/.arduino15/packages/megaTinyCore/hardware/megaavr/2.6.11/cores/megatinycore/UART0.cpp:130
+p                   |008038d2|   b  |            OBJECT|00000002|     |.bss
+errno               |008038d4|   B  |            OBJECT|00000002|     |.bss
+__bss_end           |008038d6|   B  |            NOTYPE|        |     |.bss
+_end                |008038d6|   N  |            NOTYPE|        |     |.comment
+__eeprom_end        |00810000|   N  |            NOTYPE|        |     |.comment

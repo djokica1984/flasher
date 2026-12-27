@@ -1,0 +1,7 @@
+{
+  "captured_at": "2026-12-27 09:57:57 UTC (pulse), 09:58:14 UTC (idle)",
+  "readings": [
+    {"channel": "A7", "label": "HV high", "adc": 875},
+    {"channel": "A7", "label": "HV low", "adc": 3}
+  ]
+}

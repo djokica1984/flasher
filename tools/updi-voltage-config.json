@@ -1,0 +1,14 @@
+{
+  "adc_bits": 10,
+  "d2_active_high": true,
+  "channels": {
+    "A6": {
+      "connection": "direct"
+    },
+    "A7": {
+      "connection": "divider",
+      "upper_ohms": 96000,
+      "lower_ohms": 9960
+    }
+  }
+}

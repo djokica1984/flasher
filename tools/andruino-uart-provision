@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Experimental one-chip regular-UPDI provisioner; not hardware validated."""
+
+import argparse
+import hashlib
+import json
+import re
+import runpy
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+check_boot_hex = runpy.run_path(str(ROOT / "tools/build-addressable-uart"))["check_boot_hex"]
+FUSES = (
+    ("fuse0", "0x00"), ("fuse1", "0xE5"), ("fuse2", "0x01"),
+    ("fuse5", "0xC6"), ("fuse6", "0x04"), ("fuse7", "0x00"),
+    ("fuse8", "0x10"),
+)
+EEPROM_METADATA_HEX = ":0200F600000008\n:00000001FF\n"
+
+
+def validate_manifest(path, boot, node):
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) or manifest.get("format") != 1 or \
+       manifest.get("node") != node or manifest.get("mcu") != "attiny1614" or \
+       manifest.get("boot_start") != "0x0000" or manifest.get("application_start") != "0x1000":
+        raise ValueError("manifest does not match the selected target and layout")
+    if manifest.get("bootloader_sha256") != hashlib.sha256(boot.read_bytes()).hexdigest():
+        raise ValueError("bootloader HEX does not match its manifest")
+    check_boot_hex(boot)
+
+
+def command(boot, eeprom, usb):
+    args = ["andruino-flash", "run"]
+    if usb:
+        args += ["--usb-device", usb]
+    args += ["--", "-c", "jtag2updi", "-b", "19200", "-p", "t1614", "-e",
+             "-U", f"eeprom:w:{eeprom}:i", "-U", f"eeprom:v:{eeprom}:i",
+             "-U", f"flash:w:{boot}:i", "-U", f"flash:v:{boot}:i"]
+    for name, value in FUSES:
+        args += ["-U", f"{name}:w:{value}:m", "-U", f"{name}:v:{value}:m"]
+    return args
+
+
+def provision(boot, usb):
+    boot = boot.absolute()
+    if not boot.is_file():
+        raise ValueError("bootloader HEX is not a regular file")
+    if ":" in str(boot) or "\n" in str(boot):
+        raise ValueError("bootloader path cannot contain a colon or newline")
+    with tempfile.NamedTemporaryFile(mode="w", encoding="ascii", prefix=".boot-metadata-",
+                                     suffix=".hex", dir=boot.parent, delete=False) as file:
+        eeprom = Path(file.name)
+        file.write(EEPROM_METADATA_HEX)
+    try:
+        result = subprocess.run(command(boot, eeprom, usb), text=True, capture_output=True, check=False)
+        print(result.stdout, end="")
+        if result.stderr:
+            print(result.stderr, end="", file=sys.stderr)
+        if result.returncode or not re.search(r"^cli-\S+ RESULT success\s*$", result.stdout, re.MULTILINE) \
+           or re.search(r"^cli-\S+ ERROR\b", result.stdout, re.MULTILINE):
+            raise RuntimeError("provisioning or read-back verification failed")
+    finally:
+        eeprom.unlink()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--node", type=int, required=True, choices=range(1, 8))
+    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--usb-device")
+    parser.add_argument("--execute-unsafe", action="store_true")
+    parser.add_argument("--confirm-one-factory-fresh-chip-and-erase", action="store_true")
+    parser.add_argument("bootloader", type=Path)
+    args = parser.parse_args()
+    try:
+        validate_manifest(args.manifest, args.bootloader, args.node)
+        if not args.execute_unsafe:
+            print("Preview only: regular jtag2updi at 19200 baud; chip erase; initialize metadata; "
+                  "write and verify bootloader and fuses. No hardware operated.")
+            return 0
+        if not args.confirm_one_factory_fresh_chip_and_erase:
+            raise ValueError("explicit one-factory-fresh-chip and erase confirmation is required")
+        provision(args.bootloader, args.usb_device)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
