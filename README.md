@@ -24,6 +24,11 @@ For a Windows-only uploader that flashes compiled AVR HEX files through
 ArduinoISP, see
 [docs/WINDOWS_ARDUINOISP_UPLOADER.md](docs/WINDOWS_ARDUINOISP_UPLOADER.md).
 
+For the single-ATtiny1614 V1350/FT232 Optiboot workflow—including UPDI
+bootloader provisioning, UART application uploads, and UPDI recovery—see
+[docs/ATTINY1614_WINDOWS_OPTIBOOT_REPRODUCTION.md](docs/ATTINY1614_WINDOWS_OPTIBOOT_REPRODUCTION.md).
+The Windows helper is `tools/attiny1614_windows.ps1`.
+
 For the Digispark-style ATtiny85 bootloader and USB blink procedure, including
 reusable Windows PowerShell scripts, see
 [docs/ATTINY85_DIGISPARK_FLASHING.md](docs/ATTINY85_DIGISPARK_FLASHING.md).
