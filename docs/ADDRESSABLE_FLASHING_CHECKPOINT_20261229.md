@@ -103,6 +103,28 @@ No UPDI and UART wires should be left on PA0/PB2/PB3 simultaneously.
 
 ## Next checkpoint
 
+### 2026-12-29 Node 2 and shared-bus verification
+
+- Node 2 standard megaTinyCore Optiboot was identified, written, verified, and
+  restored by UPDI.
+- Node 2 address 2 BlinkNode application was uploaded over UART and verified:
+  7026 bytes written and read back.
+- Node 2 isolation PING returned `NODE 2 PONG`.
+- Both nodes were connected to the same FT232 TXD/PB3-RX and RXD/PB2-TX bus.
+- Node 1 PING returned `NODE 1 PONG`.
+- Node 2 PING returned `NODE 2 PONG`.
+- Node 1 STATUS returned `NODE 1 STATUS COMM V=OFF M=OFF L=OFF U=ON`.
+- Node 2 STATUS returned `NODE 2 STATUS COMM V=OFF M=OFF L=OFF U=ON`.
+- Addressed `1 BOOT` entered Optiboot and AVRDUDE rewrote Node 1.
+- Node 1 7026-byte application write and read-back verification passed.
+- After the Optiboot timeout, Node 1 PING returned `NODE 1 PONG`.
+- Node 2 PING remained responsive after Node 1 was reflashed.
+- Node 1 and Node 2 STATUS remained responsive after the reflash.
+
+This proves the one-adapter address/preselection architecture for one-node
+reflash in a two-node shared-bus test. It does not yet prove three-plus-node
+scaling, interrupted-update recovery, or electrical current-load safety.
+
 The next task is Node 2 and the shared-bus test:
 
 1. Provision Node 2 with standard Optiboot over UPDI.
