@@ -273,6 +273,9 @@ def main() -> int:
     for name in ("ping", "status", "boot"):
         command = sub.add_parser(name)
         command.add_argument("node", type=int, choices=range(1, 8))
+    blink_parser = sub.add_parser("blink")
+    blink_parser.add_argument("node", type=int, choices=range(1, 8))
+    blink_parser.add_argument("milliseconds", type=int)
     upload_parser = sub.add_parser("upload")
     upload_parser.add_argument("node", type=int, choices=range(1, 8))
     upload_parser.add_argument("hex", type=Path)
@@ -280,7 +283,7 @@ def main() -> int:
     if not args.unsafe_experimental:
         parser.error("pass --unsafe-experimental to acknowledge hardware mode")
     try:
-        if args.action in ("ping", "status", "boot"):
+        if args.action in ("ping", "status", "boot", "blink"):
             serial = WinSerial(args.port, 2400)
             serial.open()
             try:
@@ -288,6 +291,13 @@ def main() -> int:
                     print(ping(serial, args.node))
                 elif args.action == "status":
                     print(exchange(serial, f"{args.node} STATUS"))
+                elif args.action == "blink":
+                    if not 50 <= args.milliseconds <= 60000:
+                        raise ValueError("blink interval must be 50-60000 ms")
+                    print(exchange(
+                        serial,
+                        f"{args.node} BLINK {args.milliseconds}",
+                    ))
                 else:
                     response = exchange(serial, f"{args.node} BOOT", timeout=2.0)
                     expected = f"NODE {args.node} BOOT READY"

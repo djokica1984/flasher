@@ -28,7 +28,10 @@ const uint8_t EEPROM_MAGIC = 0xA7;
 enum NodeMode { NODE_COMM, NODE_FLASH };
 NodeMode nodeMode = NODE_COMM;
 uint8_t selectedNode = 0;
-uint16_t blinkIntervalMs = 1000;
+#ifndef NODE_BLINK_INTERVAL_MS
+#define NODE_BLINK_INTERVAL_MS 1000
+#endif
+uint16_t blinkIntervalMs = NODE_BLINK_INTERVAL_MS;
 uint32_t lastBlinkAt = 0;
 bool ledOn = false;
 bool ledBlinking = true;

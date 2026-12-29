@@ -146,6 +146,20 @@ scaling, interrupted-update recovery, or electrical current-load safety.
   standard Optiboot STK500v1; no custom addressable bootloader is required
   for the verified Node 1/Node 2 path.
 
+### 2026-12-29 Node 1/Node 2 PA5 speed variants
+
+- Node 1 was compiled with `NODE_BLINK_INTERVAL_MS=500`.
+- Node 2 was compiled with `NODE_BLINK_INTERVAL_MS=333`.
+- Both applications were reflashed through the existing shared FT232 RX/TX bus
+  without UPDI or PB2/PB3 rewiring.
+- The utility independently set and confirmed:
+  - `NODE 1 BLINK 500`
+  - `NODE 2 BLINK 333`
+- Node 1 PA5 therefore toggles every 500 ms.
+- Node 2 PA5 therefore toggles every 333 ms.
+- Relative to 1000 ms behavior, Node 1 is approximately 2x faster and Node 2
+  is approximately 3x faster.
+
 The next task is to scale the already verified two-node architecture:
 
 1. Preserve the exact Node 1 and Node 2 application/Optiboot images.

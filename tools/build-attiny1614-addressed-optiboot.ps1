@@ -5,7 +5,10 @@ param(
     [int]$Node,
 
     [string]$Sketch,
-    [string]$OutputDirectory
+    [string]$OutputDirectory,
+
+    [ValidateRange(50, 60000)]
+    [int]$BlinkIntervalMs = $(if ($Node -eq 1) { 500 } else { 333 })
 )
 
 $ErrorActionPreference = 'Stop'
@@ -44,7 +47,7 @@ $fqbn = (
 & $arduinoCli compile `
     --fqbn $fqbn `
     --libraries (Join-Path $repoRoot 'andruino\attiny1614\libraries') `
-    --build-property "compiler.cpp.extra_flags=-DANDRUINO_UART_BOOT=1 -DNODE_ADDRESS=$Node" `
+    --build-property "compiler.cpp.extra_flags=-DANDRUINO_UART_BOOT=1 -DNODE_ADDRESS=$Node -DNODE_BLINK_INTERVAL_MS=$BlinkIntervalMs" `
     --output-dir $OutputDirectory `
     $sketch
 

@@ -46,6 +46,8 @@ class AddressedOptibootCliTests(unittest.TestCase):
         self.assertIn('"t1614"', source)
         self.assertIn('"115200"', source)
         self.assertIn("flash:w:{hex_path}:i", source)
+        self.assertIn('"blink"', source)
+        self.assertIn("milliseconds", source)
 
 
 if __name__ == "__main__":
