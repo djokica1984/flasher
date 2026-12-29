@@ -125,16 +125,35 @@ This proves the one-adapter address/preselection architecture for one-node
 reflash in a two-node shared-bus test. It does not yet prove three-plus-node
 scaling, interrupted-update recovery, or electrical current-load safety.
 
-The next task is Node 2 and the shared-bus test:
+### 2026-12-29 final day findings
 
-1. Provision Node 2 with standard Optiboot over UPDI.
-2. Flash Node 2 with the addressed Node 2 application.
-3. Connect Node 1 and Node 2 to the same FT232 TXD/RXD and 1 kOhm-protected
-   PB3/PB2 nets.
-4. Send PING 1 and PING 2 separately.
-5. Confirm Node 1 responds only to address 1 and Node 2 only to address 2.
-6. Upload to Node 1 and confirm Node 2 continues blinking/responding.
-7. Upload to Node 2 and confirm Node 1 continues blinking/responding.
-8. Stop on any TX contention or startup response before scaling to more nodes.
+- Node 2 initially failed UPDI because its GND/pin14 connection was missing.
+  After pin14 was connected, Node 2 identified as `1E9422`, had fuses
+  fuse0=`00`, fuse1=`00`, fuse2=`02`, fuse5=`C5`, fuse6=`04`,
+  fuse7=`00`, and fuse8=`02`, and standard Optiboot was written and read-back
+  verified.
+- Node 2 address 2 BlinkNode application was uploaded over UART and verified:
+  7026 bytes written and read back.
+- The PA4/PA5/PA6/PA7 200 ms pulse sketch was added and compiled.
+- The PA4-PA7 application was uploaded through Optiboot and verified:
+  1494 bytes written and 1494 bytes read back and verified.
+- The PA4-PA7 upload exposed a manual reset-timing requirement. The successful
+  repeat used a power-cycle before launch and another power-cycle after
+  AVRDUDE entered synchronization/retry behavior.
+- The addressable two-node utility should therefore wait for an explicit
+  reset/power-cycle confirmation before opening AVRDUDE.
+- The root two-node implementation remains host-side preselection plus
+  standard Optiboot STK500v1; no custom addressable bootloader is required
+  for the verified Node 1/Node 2 path.
+
+The next task is to scale the already verified two-node architecture:
+
+1. Preserve the exact Node 1 and Node 2 application/Optiboot images.
+2. Add Node 3 through Node 7 addresses and application manifests.
+3. Confirm each node PING/STATUS address independently.
+4. Upload to Node 1 and verify the other nodes continue.
+5. Repeat for Node 2, then Node 3 onward.
+6. Stop on TX contention or reset-window disagreement.
+7. Do not scale beyond the two-node proof until three-node isolation passes.
 
 UPDI remains individually available for both nodes as recovery.
