@@ -160,6 +160,21 @@ scaling, interrupted-update recovery, or electrical current-load safety.
 - Relative to 1000 ms behavior, Node 1 is approximately 2x faster and Node 2
   is approximately 3x faster.
 
+### 2026-12-29 swapped Node 1/Node 2 PA5 speeds
+
+- Node 1 retained address 1 and switched to 333 ms PA5 toggling.
+- Node 2 retained address 2 and switched to 500 ms PA5 toggling.
+- Both swapped variants were compiled and flashed through the shared
+  FT232 RX/TX bus without UPDI or PB2/PB3 rewiring.
+- Node 1 application write/read-back verified with 7026 bytes.
+- Node 2 application write/read-back verified with 7026 bytes.
+- The runtime `BLINK 333` command returned `NODE 1 BLINK 333`.
+- The runtime `BLINK 500` command returned `NODE 2 BLINK 500`.
+- Final PING checks returned `NODE 1 PONG` and `NODE 2 PONG`.
+
+This proves address identity remains attached to each node while application
+behavior can be changed independently during shared-bus reflashing.
+
 The next task is to scale the already verified two-node architecture:
 
 1. Preserve the exact Node 1 and Node 2 application/Optiboot images.
