@@ -155,6 +155,12 @@ if ($Action -eq 'upload-uart' -or $Action -eq 'full') {
     if ($Action -eq 'full') {
         Read-Host 'Change the wiring to UART, then press Enter to start the application upload'
     }
+    else {
+        $manualReset = Read-Host 'Power-cycle or reset the ATtiny now, then press Enter to start AVRDUDE'
+        if ($manualReset -eq '__cancel__') {
+            throw 'UART upload cancelled before starting AVRDUDE.'
+        }
+    }
 
     Invoke-Checked -Command {
         & $avrAvrdude.FullName '-C' $avrdudeConfig '-v' '-p' 't1614' '-c' 'arduino' `
