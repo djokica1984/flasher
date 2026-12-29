@@ -1,4 +1,4 @@
-[CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
     [ValidateSet('compile', 'burn-bootloader', 'upload-uart', 'upload-updi', 'full')]
@@ -129,16 +129,14 @@ if ($Action -eq 'burn-bootloader' -or $Action -eq 'full') {
         throw 'Burning a bootloader erases flash and lock bits. Re-run with -ConfirmErase.'
     }
 
-    if ($PSCmdlet.ShouldProcess("ATtiny1614 on $Port", 'chip-erase and install Optiboot')) {
-        Invoke-Checked -Command {
-            & $serialUpdiPython '-u' $serialUpdiHelper `
-                '-t' 'uart' '-u' $Port '-b' '230400' '-d' 'attiny1614' `
-                '--fuses' '0:0x00' '1:0x00' '2:0x02' '5:0b11000101' '6:0x04' '7:0x00' '8:0x02' '4:0x00' `
-                '-f' $BootloaderHex '-a' 'write' '-v'
-        } -Failure 'SerialUPDI bootloader write failed'
+    Invoke-Checked -Command {
+        & $serialUpdiPython '-u' $serialUpdiHelper `
+            '-t' 'uart' '-u' $Port '-b' '230400' '-d' 'attiny1614' `
+            '--fuses' '0:0x00' '1:0x00' '2:0x02' '5:0b11000101' '6:0x04' '7:0x00' '8:0x02' '4:0x00' `
+            '-f' $BootloaderHex '-a' 'write' '-v'
+    } -Failure 'SerialUPDI bootloader write failed'
 
-        Write-Host 'Bootloader write and read-back verification completed.'
-    }
+    Write-Host 'Bootloader write and read-back verification completed.'
 
     Write-Host ''
     Write-Host 'UART rewiring required:'
@@ -158,15 +156,13 @@ if ($Action -eq 'upload-uart' -or $Action -eq 'full') {
         Read-Host 'Change the wiring to UART, then press Enter to start the application upload'
     }
 
-    if ($PSCmdlet.ShouldProcess("ATtiny1614 on $Port", 'upload application through Optiboot UART')) {
-        Invoke-Checked -Command {
-            & $avrAvrdude.FullName '-C' $avrdudeConfig '-v' '-p' 't1614' '-c' 'arduino' `
-                '-P' $Port '-b' '115200' '-D' `
-                '-U' "flash:w:${ApplicationHex}:i" `
-                '-U' "flash:v:${ApplicationHex}:i"
-        } -Failure 'Optiboot UART application upload failed'
-        Write-Host 'UART application write and verification completed.'
-    }
+    Invoke-Checked -Command {
+        & $avrAvrdude.FullName '-C' $avrdudeConfig '-v' '-p' 't1614' '-c' 'arduino' `
+            '-P' $Port '-b' '115200' '-D' `
+            '-U' "flash:w:${ApplicationHex}:i" `
+            '-U' "flash:v:${ApplicationHex}:i"
+    } -Failure 'Optiboot UART application upload failed'
+    Write-Host 'UART application write and verification completed.'
 }
 
 if ($Action -eq 'upload-updi') {
@@ -174,12 +170,10 @@ if ($Action -eq 'upload-updi') {
     Write-Host "UPDI application HEX: $ApplicationHex"
     Write-Host 'UPDI rewiring required: TXD through 4.7 kOhm to PA0/pin 10; RXD to PA0/pin 10.'
 
-    if ($PSCmdlet.ShouldProcess("ATtiny1614 on $Port", 'upload application through SerialUPDI')) {
-        Invoke-Checked -Command {
-            & $serialUpdiPython '-u' $serialUpdiHelper `
-                '-t' 'uart' '-u' $Port '-b' '230400' '-d' 'attiny1614' `
-                '-f' $ApplicationHex '-a' 'write' '-v'
-        } -Failure 'SerialUPDI application write failed'
-        Write-Host 'UPDI application write completed.'
-    }
+    Invoke-Checked -Command {
+        & $serialUpdiPython '-u' $serialUpdiHelper `
+            '-t' 'uart' '-u' $Port '-b' '230400' '-d' 'attiny1614' `
+            '-f' $ApplicationHex '-a' 'write' '-v'
+    } -Failure 'SerialUPDI application write failed'
+    Write-Host 'UPDI application write completed.'
 }

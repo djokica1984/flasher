@@ -22,6 +22,8 @@
 #define META_REQUEST 247U
 #define VALID_MAGIC 0xa5U
 #define REQUEST_MAGIC 0x42U
+#define POC_BAUD 115200UL
+#define POC_USART_BAUD 694U
 
 static void nvm_wait(void) {
   while (NVMCTRL.STATUS & (NVMCTRL_FBUSY_bm | NVMCTRL_EEBUSY_bm)) {}
@@ -97,8 +99,8 @@ static void send_response(const char *response) {
   while (response[length]) ++length;
   uint16_t crc = boot_crc16(response, length);
   _delay_ms(10);
-  PORTB.OUTSET = PIN2_bm;
-  PORTB.DIRSET = PIN2_bm;
+  VPORTB.OUT |= PIN2_bm;
+  VPORTB.DIR |= PIN2_bm;
   USART0.STATUS = USART_TXCIF_bm;
   USART0.CTRLB |= USART_TXEN_bm;
   while (*start) {
@@ -116,13 +118,14 @@ static void send_response(const char *response) {
   USART0.TXDATAL = '\n';
   while (!(USART0.STATUS & USART_TXCIF_bm)) {}
   USART0.CTRLB &= (uint8_t)~USART_TXEN_bm;
-  PORTB.DIRCLR = PIN2_bm;
+  VPORTB.DIR &= (uint8_t)~PIN2_bm;
+  VPORTB.OUT &= (uint8_t)~PIN2_bm;
 }
 
 static void start_application(uint8_t reset_flags) {
   TCB0.CTRLA = 0;
   USART0.CTRLB = 0;
-  PORTB.DIRCLR = PIN2_bm | PIN3_bm;
+  VPORTB.DIR &= (uint8_t)~(PIN2_bm | PIN3_bm);
   RSTCTRL.RSTFR = reset_flags;
   GPIOR0 = reset_flags;
   __asm__ __volatile__("jmp 0x1000");
@@ -132,6 +135,11 @@ static void start_application(uint8_t reset_flags) {
 int main(void) {
   cli();
   uint8_t reset_flags = RSTCTRL.RSTFR;
+  PORTA.DIRSET = PIN5_bm;
+  for (uint8_t flash = 0; flash < 3; ++flash) {
+    PORTA.OUTTGL = PIN5_bm;
+    _delay_ms(100);
+  }
   __asm__ __volatile__("wdr");
   while (WDT.STATUS & WDT_SYNCBUSY_bm) {}
   _PROTECTED_WRITE(WDT.CTRLA, WDT_PERIOD_OFF_gc);
@@ -143,13 +151,27 @@ int main(void) {
   _PROTECTED_WRITE(CLKCTRL.MCLKCTRLB, 0);
   bool requested = read_eeprom(META_REQUEST) == REQUEST_MAGIC;
   if (requested && !write_eeprom(META_REQUEST, 0)) requested = true;
-  bool valid = is_valid();
 
-  PORTB.DIRCLR = PIN2_bm | PIN3_bm;
+  VPORTB.DIR &= (uint8_t)~(PIN2_bm | PIN3_bm);
+  VPORTB.OUT &= (uint8_t)~(PIN2_bm | PIN3_bm);
   PORTB.PIN3CTRL |= PORT_PULLUPEN_bm;
-  USART0.BAUD = (uint16_t)((4UL * F_CPU + 1200UL) / 2400UL);
+  PORTMUX.CTRLB &= (uint8_t)~PORTMUX_USART0_bm;
+  VPORTB.OUT |= PIN2_bm;
+  VPORTB.DIR |= PIN2_bm;
+  USART0.CTRLB = 0;
+  USART0.CTRLA = 0;
   USART0.CTRLC = USART_CHSIZE_8BIT_gc;
-  USART0.CTRLB = USART_RXEN_bm;
+  USART0.BAUD = (uint16_t)POC_USART_BAUD;
+  USART0.CTRLB = USART_RXEN_bm | USART_TXEN_bm;
+  USART0.STATUS = USART_TXCIF_bm;
+  for (uint8_t probe = 0; probe < 16; ++probe) {
+    while (!(USART0.STATUS & USART_DREIF_bm)) {}
+    USART0.TXDATAL = 0x55;
+  }
+  while (!(USART0.STATUS & USART_TXCIF_bm)) {}
+  VPORTB.DIR &= (uint8_t)~PIN2_bm;
+  VPORTB.OUT &= (uint8_t)~PIN2_bm;
+  send_response("B1 HELLO");
 
   TCB0.CTRLB = TCB_CNTMODE_INT_gc;
   TCB0.CCMP = 7999;
@@ -163,8 +185,13 @@ int main(void) {
   uint8_t used = 0;
   bool overflow = false;
   uint16_t elapsed = 0;
-  bool hold = requested || !valid;
+  // POC: remain in the bootloader until an explicit addressed application
+  // entry protocol is implemented. Do not silently start the application
+  // because application validity metadata is not provisioned yet.
+  bool hold = true;
   for (;;) {
+    send_response("B1 HELLO");
+    _delay_ms(250);
     if (TCB0.INTFLAGS & TCB_CAPT_bm) {
       TCB0.INTFLAGS = TCB_CAPT_bm;
       if (!hold && ++elapsed >= 2000) start_application(reset_flags);

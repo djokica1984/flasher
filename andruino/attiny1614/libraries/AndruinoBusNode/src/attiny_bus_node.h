@@ -17,7 +17,7 @@
 #endif
 
 namespace {
-const uint16_t LINK_BAUD = 2400;
+const uint32_t LINK_BAUD = 2400;
 const uint16_t BUS_TURNAROUND_MS = 10;
 const uint8_t FLASH_SELECT_PIN = PIN_PB0;
 const uint8_t EEPROM_MODE_ADDRESS = 0;

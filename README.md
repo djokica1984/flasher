@@ -29,6 +29,14 @@ bootloader provisioning, UART application uploads, and UPDI recovery—see
 [docs/ATTINY1614_WINDOWS_OPTIBOOT_REPRODUCTION.md](docs/ATTINY1614_WINDOWS_OPTIBOOT_REPRODUCTION.md).
 The Windows helper is `tools/attiny1614_windows.ps1`.
 
+For the experimental direct-FT232 two-node addressed-UART POC, see
+[docs/ATTINY1614_TWO_NODE_UART_POC.md](docs/ATTINY1614_TWO_NODE_UART_POC.md).
+The standard-Optiboot preselection utility is
+`tools/attiny1614-addressed-optiboot.py`; it uses 2400 baud for addressed
+application commands and 115200 baud for AVRDUDE after the selected node resets.
+The Node 1/2 addressed Blink applications can be rebuilt with
+`tools/build-attiny1614-addressed-optiboot.ps1`.
+
 For the Digispark-style ATtiny85 bootloader and USB blink procedure, including
 reusable Windows PowerShell scripts, see
 [docs/ATTINY85_DIGISPARK_FLASHING.md](docs/ATTINY85_DIGISPARK_FLASHING.md).
