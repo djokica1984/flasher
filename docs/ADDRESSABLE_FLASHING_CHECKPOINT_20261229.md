@@ -157,6 +157,20 @@ scaling, interrupted-update recovery, or electrical current-load safety.
   standard Optiboot STK500v1; no custom addressable bootloader is required
   for the verified Node 1/Node 2 path.
 
+### 2026-12-30 four-node Node 4 shared-bus reflash
+
+- Node 4 standard Optiboot was identified and read-back verified.
+- Address 4 BlinkNode application was provisioned and isolated PING/STATUS
+  passed before the full shared-bus test.
+- Address 4 BOOT was sent from the existing shared FT232 RX/TX bus.
+- AVRDUDE rewrote 7026 bytes and read them back twice, with all verification
+  passing.
+- After the Optiboot timeout, Nodes 1, 2, and 3 still PONGed.
+- Node 4 sent `�ODE 4 PONG`: the address and remainder of the line were intact,
+  but the first `N` character was corrupted.
+- This proves Node 4 can be addressed, entered Optiboot, reflashed, and
+  restarted. A Node 4 first-byte UART startup issue remains to be isolated.
+
 ### 2026-12-29 Node 1/Node 2 PA5 speed variants
 
 - Node 1 was compiled with `NODE_BLINK_INTERVAL_MS=500`.
