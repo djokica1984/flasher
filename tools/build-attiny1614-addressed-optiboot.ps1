@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet(1, 2)]
+    [ValidateRange(1, 7)]
     [int]$Node,
 
     [string]$Sketch,

@@ -121,6 +121,17 @@ No UPDI and UART wires should be left on PA0/PB2/PB3 simultaneously.
 - Node 2 PING remained responsive after Node 1 was reflashed.
 - Node 1 and Node 2 STATUS remained responsive after the reflash.
 
+### 2026-12-29 fresh Node 1/Node 2 start
+
+- Replacement Node 1 identified as `1E9422` and was written standard
+  Optiboot plus the address 1 application.
+- Node 2 identified as `1E9422` after pin14/GND was restored, and was written
+  standard Optiboot plus the address 2 application.
+- Both Node 1 and Node 2 PING passed on the shared PB3/PB2 bus.
+- Node 1 STATUS returned `NODE 1 STATUS COMM V=OFF M=OFF L=ON U=ON`.
+- Node 2 STATUS returned `NODE 2 STATUS COMM V=OFF M=OFF L=ON U=ON`.
+- The current two-node state is ready for individual BOOT/reflash testing.
+
 This proves the one-adapter address/preselection architecture for one-node
 reflash in a two-node shared-bus test. It does not yet prove three-plus-node
 scaling, interrupted-update recovery, or electrical current-load safety.
@@ -174,6 +185,18 @@ scaling, interrupted-update recovery, or electrical current-load safety.
 
 This proves address identity remains attached to each node while application
 behavior can be changed independently during shared-bus reflashing.
+
+### 2026-12-30 Node 3 and Node 4 isolated verification
+
+- Node 3 was identified as `1E9422`, had Optiboot written and verified, and
+  its address 3 BlinkNode application was uploaded and verified with 7026 bytes.
+- Node 3 isolated PING returned `NODE 3 PONG`.
+- Node 4 was identified as `1E9422`, had Optiboot written and verified, and
+  its address 4 BlinkNode application was uploaded and verified with 7026 bytes.
+- Node 4 isolated PING returned `NODE 4 PONG`.
+- Node 4 STATUS returned `NODE 4 STATUS COMM V=OFF M=OFF L=ON U=ON`.
+- Nodes 1-4 now have separate address-specific application builds.
+- A shared four-node PING/STATUS/reflash test remains the next hardware gate.
 
 The next task is to scale the already verified two-node architecture:
 
