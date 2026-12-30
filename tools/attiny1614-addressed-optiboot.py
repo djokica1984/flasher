@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import ctypes
 import hashlib
+import re
 import sys
 import time
 from ctypes import wintypes
@@ -164,8 +165,24 @@ def exchange(serial: WinSerial, command: str, timeout: float = 2.0) -> str:
     return serial.read_line(timeout)
 
 
+def normalize_node_response(response: str, node: int) -> str:
+    """Recover a valid NODE line if only the first response character was lost."""
+    for line in reversed(response.replace("\r", "\n").split("\n")):
+        line = line.strip()
+        match = re.search(
+            rf"(?:NODE|ODE)\s+{node}\s+(.+)$",
+            line,
+        )
+        if match:
+            return f"NODE {node} {match.group(1).strip()}"
+    return response.strip()
+
+
 def ping(serial: WinSerial, node: int) -> str:
-    response = exchange(serial, f"{node} PING")
+    response = normalize_node_response(
+        exchange(serial, f"{node} PING"),
+        node,
+    )
     expected = f"NODE {node} PONG"
     if response != expected:
         raise RuntimeError(f"node {node}: expected {expected!r}, got {response!r}")
@@ -224,7 +241,10 @@ def upload(port: str, node: int, hex_path: Path) -> None:
     try:
         serial.open()
         ping(serial, node)
-        response = exchange(serial, f"{node} BOOT", timeout=2.0)
+        response = normalize_node_response(
+            exchange(serial, f"{node} BOOT", timeout=2.0),
+            node,
+        )
         expected = f"NODE {node} BOOT READY"
         if response != expected:
             raise RuntimeError(f"expected {expected!r}, got {response!r}")
@@ -276,6 +296,9 @@ def main() -> int:
     blink_parser = sub.add_parser("blink")
     blink_parser.add_argument("node", type=int, choices=range(1, 8))
     blink_parser.add_argument("milliseconds", type=int)
+    command_parser = sub.add_parser("command")
+    command_parser.add_argument("node", type=int, choices=range(1, 8))
+    command_parser.add_argument("arguments", nargs=argparse.REMAINDER)
     upload_parser = sub.add_parser("upload")
     upload_parser.add_argument("node", type=int, choices=range(1, 8))
     upload_parser.add_argument("hex", type=Path)
@@ -283,23 +306,39 @@ def main() -> int:
     if not args.unsafe_experimental:
         parser.error("pass --unsafe-experimental to acknowledge hardware mode")
     try:
-        if args.action in ("ping", "status", "boot", "blink"):
+        if args.action in ("ping", "status", "boot", "blink", "command"):
             serial = WinSerial(args.port, 2400)
             serial.open()
             try:
                 if args.action == "ping":
                     print(ping(serial, args.node))
                 elif args.action == "status":
-                    print(exchange(serial, f"{args.node} STATUS"))
+                    print(normalize_node_response(
+                        exchange(serial, f"{args.node} STATUS"),
+                        args.node,
+                    ))
+                elif args.action == "command":
+                    if not args.arguments:
+                        raise ValueError("command arguments are required")
+                    print(normalize_node_response(
+                        exchange(serial, f"{args.node} {' '.join(args.arguments)}"),
+                        args.node,
+                    ))
                 elif args.action == "blink":
                     if not 50 <= args.milliseconds <= 60000:
                         raise ValueError("blink interval must be 50-60000 ms")
-                    print(exchange(
-                        serial,
-                        f"{args.node} BLINK {args.milliseconds}",
+                    print(normalize_node_response(
+                        exchange(
+                            serial,
+                            f"{args.node} BLINK {args.milliseconds}",
+                        ),
+                        args.node,
                     ))
                 else:
-                    response = exchange(serial, f"{args.node} BOOT", timeout=2.0)
+                    response = normalize_node_response(
+                        exchange(serial, f"{args.node} BOOT", timeout=2.0),
+                        args.node,
+                    )
                     expected = f"NODE {args.node} BOOT READY"
                     if response != expected:
                         raise RuntimeError(

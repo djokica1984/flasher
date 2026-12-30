@@ -47,7 +47,7 @@ $fqbn = (
 & $arduinoCli compile `
     --fqbn $fqbn `
     --libraries (Join-Path $repoRoot 'andruino\attiny1614\libraries') `
-    --build-property "compiler.cpp.extra_flags=-DANDRUINO_UART_BOOT=1 -DNODE_ADDRESS=$Node -DNODE_BLINK_INTERVAL_MS=$BlinkIntervalMs" `
+    --build-property "compiler.cpp.extra_flags=-DANDRUINO_UART_BOOT=1 -DANDRUINO_UART_NODE_ADDRESS=$Node -DNODE_BLINK_INTERVAL_MS=$BlinkIntervalMs" `
     --output-dir $OutputDirectory `
     $sketch
 
@@ -55,10 +55,11 @@ if ($LASTEXITCODE -ne 0) {
     throw "Node $Node application compilation failed with exit code $LASTEXITCODE."
 }
 
-$hex = Join-Path $OutputDirectory ("BlinkNode$Node.ino.hex")
-if (-not (Test-Path -LiteralPath $hex -PathType Leaf)) {
-    throw "Compiled node $Node HEX was not found: $hex"
+$hexes = @(Get-ChildItem -LiteralPath $OutputDirectory -Filter '*.ino.hex' -File)
+if ($hexes.Count -ne 1) {
+    throw "Expected one compiled node $Node HEX, found $($hexes.Count)."
 }
+$hex = $hexes[0].FullName
 
 Write-Host "Node $Node application HEX: $hex"
 Write-Host "SHA-256: $((Get-FileHash -LiteralPath $hex -Algorithm SHA256).Hash)"

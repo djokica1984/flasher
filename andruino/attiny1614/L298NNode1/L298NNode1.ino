@@ -4,7 +4,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef ANDRUINO_UART_BOOT
+#include <EEPROM.h>
+#if !defined(ANDRUINO_UART_NODE_ADDRESS) || ANDRUINO_UART_NODE_ADDRESS < 1 || ANDRUINO_UART_NODE_ADDRESS > 7
+#error "ANDRUINO_UART_NODE_ADDRESS must be 1 through 7"
+#endif
+const uint8_t NODE_ADDRESS = ANDRUINO_UART_NODE_ADDRESS;
+#else
 const uint8_t NODE_ADDRESS = 1;
+#endif
 const uint8_t UPDI_GATE_PIN = PIN_PB0;
 const uint8_t BUS_TX_PIN = PIN_PB2;
 const uint8_t STATUS_LED_PIN = PIN_PA5;
@@ -337,6 +345,19 @@ void handleCommand(char *line) {
     sendResponse(F("ERR COMMAND"));
     return;
   }
+ #ifdef ANDRUINO_UART_BOOT
+  if (!strcmp(command, "BOOT") && !strtok(NULL, " \t")) {
+    stopAll();
+    EEPROM.update(247, 0x42);
+    if (EEPROM.read(247) != 0x42) {
+      sendResponse(F("ERR BOOT REQUEST"));
+      return;
+    }
+    sendResponse(F("BOOT READY"));
+    _PROTECTED_WRITE(RSTCTRL.SWRR, 1);
+    return;
+  }
+ #endif
   char *argument = strtok(NULL, " \t");
 
   if (!strcmp(command, "PING") && !argument) {
@@ -537,7 +558,11 @@ void setup() {
   pinMode(STATUS_LED_PIN, OUTPUT);
 
   Wire.begin();
+ #ifdef ANDRUINO_UART_BOOT
+  Serial.begin(LINK_BAUD, SERIAL_8N1 | SERIAL_RX_ONLY);
+ #else
   Serial.begin(LINK_BAUD);
+ #endif
   releaseBus();
   sampleEncoder();
   lastBlinkAt = millis();
