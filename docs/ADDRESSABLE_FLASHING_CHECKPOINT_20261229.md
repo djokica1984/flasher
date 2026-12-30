@@ -212,6 +212,24 @@ behavior can be changed independently during shared-bus reflashing.
 - Nodes 1-4 now have separate address-specific application builds.
 - A shared four-node PING/STATUS/reflash test remains the next hardware gate.
 
+### 2026-12-30 four-node comprehensive preflight
+
+The new Windows runner
+[`comprehensive-addressable-node1-4.ps1`](../tools/comprehensive-addressable-node1-4.ps1)
+builds fresh address-specific BlinkNode applications for Nodes1-4, preflights
+PING/STATUS, reflashes each address sequentially, sets BLINK 200, and repeats
+PING/STATUS.
+
+The first authorized run stopped safely before any Node reflash:
+
+- Node 1 PING/STATUS passed.
+- Node 2 PING/STATUS passed.
+- Node 3 PING/STATUS passed.
+- Node 4 PING returned `�ODE 4 PONG`, instead of exact `NODE 4 PONG`.
+
+No reflash occurred in that run. Do not retry Node4 writes until its
+PB2/PB3 TX line, 1 kΩ resistor, and startup timing pass isolated PING.
+
 The next task is to scale the already verified two-node architecture:
 
 1. Preserve the exact Node 1 and Node 2 application/Optiboot images.
@@ -223,3 +241,23 @@ The next task is to scale the already verified two-node architecture:
 7. Do not scale beyond the two-node proof until three-node isolation passes.
 
 UPDI remains individually available for both nodes as recovery.
+
+### 2026-12-30 comprehensive runner gate
+
+A four-node shared-bus comprehensive runner was added:
+
+- [`comprehensive-addressable-node1-4.ps1`](../tools/comprehensive-addressable-node1-4.ps1)
+
+It builds fresh address-specific Node1-4 BlinkNode applications, PING/STATUS
+preflights all nodes, then flashes Nodes1-4 sequentially and rechecks PING/
+STATUS.
+
+The authorized preflight run stopped before any reflash:
+
+- Node 1 PING/STATUS passed.
+- Node 2 PING/STATUS passed.
+- Node 3 PING/STATUS passed.
+- Node 4 PING returned `�ODE 4 PONG`; the remaining line was intact.
+
+No write occurred in that run. Node4 first-byte corruption must be isolated
+before another BOOT/reflash sequence. Node1-3 keep their verified applications.
