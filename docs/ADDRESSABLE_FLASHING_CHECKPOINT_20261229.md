@@ -242,6 +242,20 @@ The next task is to scale the already verified two-node architecture:
 
 UPDI remains individually available for both nodes as recovery.
 
+### 2026-12-30 seven-node PING verification
+
+- Node 5 identified as `1E9422`, was written standard Optiboot, and its address
+  5 BlinkNode application was uploaded and verified with 7026 bytes.
+- Node 6 identified as `1E9422`, was written standard Optiboot, and its address
+  6 BlinkNode application was uploaded and verified with 7026 bytes.
+- Node 7 identified as `1E9422`, was written standard Optiboot, and its address
+  7 BlinkNode application was uploaded and verified with 7026 bytes.
+- All seven address-specific BlinkNode applications passed isolated PING/
+  STATUS checks or isolation setup.
+- With Nodes1-7 connected to the same FT232 PB3/PB2 bus, PING 1 through PING 7
+  all returned the exact matching `NODE N PONG` response.
+- No UPDI wire or PB2/PB3 rewire was used for the seven-node PING test.
+
 ### 2026-12-30 comprehensive runner gate
 
 A four-node shared-bus comprehensive runner was added:
