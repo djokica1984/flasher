@@ -99,3 +99,183 @@ that:
 The existing Android and result-log architecture is compatible with this
 continuation. Live flashing and actuation must retain explicit confirmation
 and load-cutoff gating.
+
+## Concrete Android/Termux porting plan
+
+### 1. Add a Termux runner
+
+Create `tools/comprehensive-addressable-nine-point.sh` in the repository.
+It should:
+
+1. call `andruino-flash devices` and require exactly one adapter, or accept
+   `--usb-device`;
+2. require an explicit confirmation flag before flashing or motion;
+3. build all seven DRV8871 HEX images in Ubuntu proot;
+4. preflight PING/STATUS 1-7;
+5. stop Nodes 1-7;
+6. require encoder availability for Nodes 1-6 before entering the 9-point
+   phase;
+7. reserve Node 7 for valve/support commands;
+8. use a result-log directory for each run and print terminal failures.
+
+The runner must call `andruino-flash` rather than opening `/dev/tty*` directly.
+The Android app remains the owner of USB permission, serial open/close,
+AVRDUDE, and the USB file descriptor.
+
+### 2. Extend the Android bus command allowlist
+
+Add addressed `BOOT`, `ANGLE`, `MOTION_STATUS`, and `VALVE PULSE` support to
+the Android service if it is to be a complete host-side test controller.
+The existing `BUS_COMMAND_PATTERN`, `isExpectedBusResponse`, and
+`NODE_STATUS_RESPONSE_PATTERN` lists must be updated together. `ANGLE` and
+`MOTION_STATUS` are already present in the Android response parser, but the
+`BOOT` and `VALVE PULSE` paths must be reviewed before using them.
+
+Do not expose unrestricted serial text. Add one explicit command shape:
+
+```text
+BOOT [1-7]
+ANGLE [1-7]
+MOTION_STATUS [1-7]
+VALVE [1-7] PULSE [1-1000]
+```
+
+The app must reject `BOOT` while motor/valve/motion output is active. The
+node firmware already has this safety boundary for addressed `BOOT` and
+`VALVE PULSE`.
+
+### 3. Add addressed Optiboot reflash
+
+The Android app can reuse the existing USB serial backend and existing AVRDUDE
+arguments. The host sequence is:
+
+1. send `<node> PING` at 2400 baud and verify `NODE <node> PONG`;
+2. send `<node> BOOT` at 2400 baud and verify `NODE <node> BOOT READY`;
+3. wait for the software reset and close the 2400-baud serial session;
+4. run the bundled AVRDUDE at 115200 baud for that node's HEX;
+5. verify flash read-back;
+6. wait for the Optiboot/application transition;
+7. reopen 2400 baud and PING the node again.
+
+The Android service must keep USB permission and the USB descriptor through
+the complete sequence. Do not let a shell or Termux process open a normal
+serial port in parallel.
+
+AVRDUDE must continue to own `-P` and USB selection. The caller must not be
+allowed to override `-P` or select a serial path other than the Android-owned
+device.
+
+### 4. Build environment
+
+Build application HEX images in Ubuntu proot with:
+
+- megaTinyCore 2.6.11;
+- Arduino CLI 1.2.2;
+- the same ATxy4 Optiboot FQBN used by
+  `build-attiny1614-addressed-optiboot.ps1`;
+- the DRV8871/AS5600 node sketch;
+- `ANDRUINO_UART_BOOT=1`;
+- `ANDRUINO_UART_NODE_ADDRESS=<1-7>`.
+
+Record the source SHA-256 and generated HEX SHA-256 for each node. Refuse
+the run if the HEX is missing or if more than one `.ino.hex` is found.
+
+### 5. Comprehensive runner phases
+
+#### Phase A - transport preflight
+
+- enumerate USB devices;
+- PING Nodes 1-7;
+- STOP Nodes 1-7;
+- read STATUS and motion status;
+- read ANGLE for Nodes 1-6;
+- fail closed if encoder availability is unknown.
+
+#### Phase B - application install
+
+- ensure every node is idle;
+- flash Nodes 1-7 one at a time;
+- PING and STATUS after each write;
+- verify that all remaining nodes remain responsive.
+
+#### Phase C - Node 7 valve test
+
+- stop Node 7;
+- execute only a bounded, explicitly configured valve pulse;
+- verify valve OFF and motor/motion OFF afterward;
+- stop Node 7.
+
+#### Phase D - Nodes 1-6 nine-point test
+
+Run this phase only after real motors and AS5600 feedback are connected,
+motor polarity and encoder sign are verified, power is fused, the travel is
+mechanically safeguarded, and the physical load cutoff is accessible.
+
+For each node:
+
+1. reset/initialize encoder state;
+2. verify motor and valve idle;
+3. calibrate encoder direction with a small bounded move;
+4. stop and return close to encoder zero;
+5. pulse the valve according to the chosen station timing;
+6. visit points 1-9 in forward direction;
+7. return through points 8-0;
+8. verify the final encoder/angle target within tolerance;
+9. stop motor and valve.
+
+The host runner must continuously poll `MOTION_STATUS`, stop on `FAULT`,
+and stop on timeout. It must also clear all outputs on `EXIT`, `INT`, `TERM`,
+or runner failure.
+
+### 6. Termux commands
+
+The final CLI interface should support a direct preflight and one gated runner:
+
+```sh
+andruino-flash devices
+andruino-flash comprehensive-nine-point \
+  --usb-device /dev/bus/usb/001/NNN \
+  --preflight
+andruino-flash comprehensive-nine-point \
+  --usb-device /dev/bus/usb/001/NNN \
+  --confirm-shared-bus \
+  --confirm-actuation
+```
+
+Until the runner is implemented, the currently supported direct commands can
+verify transport and node state:
+
+```sh
+USB_PATH=/dev/bus/usb/001/NNN
+andruino-flash bus --usb-device "$USB_PATH" PING 1
+andruino-flash bus --usb-device "$USB_PATH" STATUS 1
+andruino-flash bus --usb-device "$USB_PATH" ANGLE 1
+andruino-flash bus --usb-device "$USB_PATH" MOTION_STATUS 1
+andruino-flash bus --usb-device "$USB_PATH" STOP 1
+```
+
+### 7. Android logging and result files
+
+Preserve the existing request protocol:
+
+- `START`
+- informational `USB_DEVICE`, `BUS_COMMAND`, and `BUS_RESPONSE` lines;
+- final `RESULT success`;
+- final `ERROR ...`.
+
+Use one request ID for the complete node reflash or full cycle. If a step
+fails, the terminal log must identify the node, command, response, and
+hardware state. Do not use success-shaped fallback messages.
+
+### 8. Validation sequence
+
+Before actuation:
+
+1. run Android `lint`;
+2. run focused Python runner tests;
+3. run Android shared-bus PING/STATUS preflight;
+4. add and run one-node addressed BOOT/reflash test;
+5. verify the remaining nodes remain PONG-responsive;
+6. test Node 7 valve with load power available only in a controlled scope;
+7. test Nodes 1-6 encoder and motion one at a time;
+8. run the complete 9-point cycle only after all six actuators pass.
